@@ -57,7 +57,10 @@ Future<void> main(List<String> args) async {
         ' | $observed |';
   }
 
-  final shipped = calibration(table, target: target);
+  String shown(double? value) => value == null ? '—' : three(value);
+  final shipped = {
+    for (final bin in calibration(table, target: target)) bin.decile: bin,
+  };
   final fitted = {
     for (final bin in calibration(table, target: target, a: fit.a, m: fit.m))
       bin.decile: bin,
@@ -75,9 +78,10 @@ ${table.matches} matches (seeds $seed–${seed + matches - 1}), ${table.hands} h
 Calibration by decile of the predicted chance (deals of one match are
 correlated, so the intervals are somewhat optimistic):
 
-| Decile | Deals | Predicted (code) | Observed | Predicted (fitted) | Observed |
-|---|---|---|---|---|---|
-${[for (final bin in shipped) '| ${bin.decile} | ${bin.deals} | ${three(bin.predicted)} | ${three(bin.observed)} | ${fitted[bin.decile] == null ? '—' : three(fitted[bin.decile]!.predicted)} | ${fitted[bin.decile] == null ? '—' : three(fitted[bin.decile]!.observed)} |'].join('\n')}
+| Decile | Deals (code) | Predicted | Observed | Deals (fitted) | Predicted | Observed |
+|---|---|---|---|---|---|---|
+${[for (var decile = 0; decile < 10; decile++)
+    if (shipped[decile] != null || fitted[decile] != null) '| $decile | ${shipped[decile]?.deals ?? '—'} | ${shown(shipped[decile]?.predicted)} | ${shown(shipped[decile]?.observed)} | ${fitted[decile]?.deals ?? '—'} | ${shown(fitted[decile]?.predicted)} | ${shown(fitted[decile]?.observed)} |'].join('\n')}
 
 | Score | Code | Fitted | Observed |
 |---|---|---|---|

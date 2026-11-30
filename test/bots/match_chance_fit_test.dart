@@ -37,11 +37,11 @@ void main() {
   group('fitting', () {
     for (final (a, m) in [(0.6, 0.2), (0.755, 0.116)]) {
       test('recovers a = $a and m = $m from a table drawn from them', () {
-        final fit = fitMatchChance(_drawn(a: a, m: m), target: 40);
+        final fit = fitMatchChance(_drawn(a: a, m: m, deals: 200), target: 40);
+        expect(fit.aError, inExclusiveRange(0, 0.01));
+        expect(fit.mError, inExclusiveRange(0.01, 0.03));
         expect(fit.a, closeTo(a, 3 * fit.aError));
         expect(fit.m, closeTo(m, 3 * fit.mError));
-        expect(fit.aError, inExclusiveRange(0, 0.05));
-        expect(fit.mError, inExclusiveRange(0, 0.1));
       });
     }
 
@@ -193,7 +193,7 @@ void main() {
           200;
       final table = measureScores(
         matches: matches,
-        seed: 1,
+        seed: 100001,
         rules: Rules(target: target),
       );
       for (final bin in calibration(table, target: target)) {

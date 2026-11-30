@@ -170,8 +170,20 @@ final class StrategicBot implements Bot {
         canRaise &&
         raisedOverUs &&
         _random.nextDouble() < personality.bluffing * 0.15;
-    return bluffsAgain ? const Envido(minEnvido) : const NoQuiero();
+    if (bluffsAgain) {
+      return const Envido(minEnvido);
+    }
+    return _refusingEndsTheMatch(view, envite)
+        ? const Quiero()
+        : const NoQuiero();
   }
+
+  /// A «no quiero» is scored at once and ends the match if it takes the
+  /// rivals to the target (R-FIN-2): refusing loses for sure, accepting
+  /// doesn't.
+  bool _refusingEndsTheMatch(SeatView view, Envite envite) =>
+      view.score[1 - teamOf(view.seat)] + envite.noQuieroPoints >=
+      view.rules.target;
 
   /// Whether this bot knows its partner's hand from its señas: then the
   /// partner's envite tells it nothing new.

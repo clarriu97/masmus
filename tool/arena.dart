@@ -39,8 +39,9 @@ void main(List<String> args) {
   String bluffShare(Style style) => style.envites + style.ordagos == 0
       ? '—'
       : percent(style.bluffs / (style.envites + style.ordagos));
-  stdout.writeln(
-    '''
+  String noQuieroLosses(Style style) =>
+      '${style.noQuieroLosses} (${style.noQuieroLossesToOrdago} to an órdago)';
+  stdout.writeln('''
 ### Bot arena: $a vs $b
 
 ${result.matches} matches ($pairs deals, each played from both sides).
@@ -51,6 +52,8 @@ ${result.matches} matches ($pairs deals, each played from both sides).
 | Envites per hand | ${rate(result.a, result.a.envites)} | ${rate(result.b, result.b.envites)} |
 | Órdagos per hand | ${rate(result.a, result.a.ordagos)} | ${rate(result.b, result.b.ordagos)} |
 | Mus cut per hand | ${rate(result.a, result.a.cuts)} | ${rate(result.b, result.b.cuts)} |
-| Bets without the best hand | ${bluffShare(result.a)} | ${bluffShare(result.b)} |''',
-  );
+| Bets without the best hand | ${bluffShare(result.a)} | ${bluffShare(result.b)} |
+| Matches lost by a «no quiero» | ${noQuieroLosses(result.a)} | ${noQuieroLosses(result.b)} |
+
+Hands per match: ${result.handsPerMatch.toStringAsFixed(1)}.''');
 }

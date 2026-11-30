@@ -1,10 +1,25 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:masmus/bots/arena.dart';
+import 'package:masmus/bots/bot.dart';
 import 'package:masmus/bots/heuristic_bot.dart';
 import 'package:masmus/bots/random_bot.dart';
+import 'package:masmus/game/move.dart';
 
 BotFactory _heuristic(Personality personality) =>
     (random) => HeuristicBot(personality, random);
+
+final class _NeverRefuses implements Bot {
+  _NeverRefuses(Random random) : _random = RandomBot(random);
+
+  final RandomBot _random;
+
+  @override
+  Move choose(SeatView view) => view.legal.contains(MoveKind.quiero)
+      ? const Quiero()
+      : _random.choose(view);
+}
 
 void main() {
   group('the Wilson interval', () {
@@ -62,5 +77,33 @@ void main() {
     expect(bluffShare(result.b), inInclusiveRange(0.4, 0.6));
     expect(bluffShare(result.a), lessThan(bluffShare(result.b)));
     expect(result.a.ordagos, 0, reason: 'El Calculador never goes to órdago');
+  });
+
+  test('hands per match are the hands each team played over the matches', () {
+    final result = playArena(a: RandomBot.new, b: RandomBot.new, pairs: 20);
+    expect(result.handsPerMatch, result.a.hands / result.matches);
+    expect(result.handsPerMatch, greaterThan(1));
+  });
+
+  test('counts the matches a team lost by its own «no quiero», those to an '
+      'órdago apart', () {
+    final result = playArena(
+      a: RandomBot.new,
+      b: _heuristic(Personality.prudente),
+      pairs: 100,
+    );
+    final b = result.b;
+    expect(b.noQuieroLosses, lessThanOrEqualTo(result.winsA));
+    expect(b.noQuieroLossesToOrdago, greaterThan(0));
+    expect(b.noQuieroLossesToOrdago, lessThan(b.noQuieroLosses));
+  });
+
+  test('a team that never says «no quiero» never loses by one', () {
+    final result = playArena(
+      a: _NeverRefuses.new,
+      b: RandomBot.new,
+      pairs: 100,
+    );
+    expect(result.a.noQuieroLosses, 0);
   });
 }

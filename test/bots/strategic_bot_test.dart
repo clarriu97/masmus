@@ -516,6 +516,54 @@ void main() {
       expect(everyone(pares(const [30, 38]), 0), contains(isA<NoQuiero>()));
     });
 
+    MatchState chica(List<int> score, {int mano = 0, int target = 40}) {
+      final match = _playAll(
+        _match(
+          {0: 'R R C S', ..._filler},
+          mano: mano,
+          score: score,
+          rules: Rules(target: target),
+        ),
+        [
+          (mano, const NoHayMus()),
+          for (var i = 0; i < 4; i++) ((mano + i) % 4, const Paso()),
+          for (var i = 0; i < 4 && (mano + i) % 4 != 0; i++)
+            ((mano + i) % 4, const Paso()),
+        ],
+      );
+      expect(_playing(match, Lance.chica), isTrue);
+      expect(match.hand.turn, 0);
+      expect(match.hand.phase, isA<LanceTurn>());
+      expect((match.hand.phase as LanceTurn).envite, isNull);
+      return match;
+    }
+
+    test('one tanto short, opens with an envite whatever its hand: the '
+        'rivals\' «no quiero» would take it out', () {
+      expect(
+        everyone(chica(const [39, 38]), 0),
+        everyElement(isA<Envido>().having((e) => e.amount, 'amount', 2)),
+      );
+    });
+
+    test('with a target of 30 too', () {
+      expect(
+        everyone(chica(const [29, 28], target: 30), 0),
+        everyElement(isA<Envido>().having((e) => e.amount, 'amount', 2)),
+      );
+    });
+
+    test('also after the rivals passed', () {
+      expect(
+        everyone(chica(const [39, 38], mano: 1), 0),
+        everyElement(isA<Envido>().having((e) => e.amount, 'amount', 2)),
+      );
+    });
+
+    test('two tantos short, opens as today', () {
+      expect(everyone(chica(const [38, 38]), 0), contains(isA<Paso>()));
+    });
+
     test('advising its partner, never advises refusing', () {
       expect(
         everyone(pares(const [38, 39]), 0, advisor: 2),

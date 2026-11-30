@@ -110,7 +110,7 @@ final class StrategicBot implements Bot {
         (_continuing(view, give: 0) < 0.15 && chance >= 0.6)) {
       return const Ordago();
     }
-    if (chance >= 0.64 - boldness * 0.1) {
+    if (chance >= 0.64 - boldness * 0.1 || _refusalTakesUsOut(view)) {
       return const Envido(minEnvido);
     }
     final bluffs =
@@ -118,6 +118,11 @@ final class StrategicBot implements Bot {
         _random.nextDouble() < personality.bluffing * 0.22 * _againstACut(view);
     return bluffs ? const Envido(minEnvido) : const Paso();
   }
+
+  /// A «no quiero» to an opening envite pays 1 at once (R-ENV-6): one
+  /// tanto short of the target, it wins the match (R-FIN-2).
+  bool _refusalTakesUsOut(SeatView view) =>
+      view.score[teamOf(view.seat)] + 1 >= view.rules.target;
 
   Move _answer(SeatView view, Lance lance, double chance, Envite envite) {
     final envites = _envitesInLance(view);

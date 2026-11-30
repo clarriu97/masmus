@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # A «no quiero» that ends the match is never said (#129)
 
@@ -80,9 +80,9 @@ with the rivals at 39 it never advises «no quiero» to an envite.
 - `Style` counts the matches a team lost by a «no quiero» of its own that
   took the rivals to the target (`MatchEnd.noQuiero`), and how many of
   those refused an órdago.
-- `tool/arena.dart` adds two lines to its report: **Hands per match**
-  (`style.hands / matches`, the same for both columns) and **Matches lost
-  by a «no quiero»**, with those to an órdago in brackets.
+- `tool/arena.dart` adds a row, **Matches lost by a «no quiero»**, with
+  those to an órdago in brackets, and a line under the table, **Hands per
+  match** (`style.hands / matches`, the same for both teams).
 
 ## Canonical decisions (unit tests)
 
@@ -129,6 +129,37 @@ the measurement under `tool/scratch/` (git-excluded) and never committed.
 
 The PR and the decision in `docs/ROADMAP.md` give each number with its n
 and interval.
+
+### Results
+
+The owner asked for the two rules to be measured apart: the opening rule
+costs something (an envite accepted and lost gives the rivals 2 instead of
+1 en paso) and would be left out if it made the bot win less. All on the
+same 10,000 deals (seeds 0–9,999), El Calculador against El Calculador.
+
+| Match-up (20,000 matches each) | Wins | Hands per match | «No quiero» losses of the first team (to an órdago) |
+|---|---|---|---|
+| Answering rule alone against today's bot | 50.0 % (49.3–50.6) | 8.02 | 274 (274) |
+| Both rules against today's bot | 50.3 % (49.6–51.0) | 8.02 | 260 (260) |
+| Both rules against both rules | 49.8 % (49.1–50.5) | 8.016 | 262 (262) |
+| Today's bot against today's bot | 49.8 % (49.1–50.5) | 8.017 | 829 (227) |
+| Both rules against `HeuristicBot` | 63.8 % (63.2–64.5) | 8.01 | 0 |
+| Answering rule alone against `HeuristicBot` | 63.3 % (62.6–64.0) | 8.02 | 0 |
+| Today's bot against `HeuristicBot` | 62.8 % (62.2–63.5) | 8.01 | 1,006 (0) |
+
+- **The opening rule stays**: with it the bot wins 50.3 %, not less than
+  the answering rule alone (50.0 %), and not below 50 %.
+- **No match is lost refusing an envite any more**: between today's bots,
+  1,659 of 20,000 matches (8.3 %) end by a «no quiero», 1,197 of them to
+  an envite; between the new ones, 522, all to an órdago (#131).
+- **Hands per match** don't move: 8.016 against 8.017.
+- **Against `HeuristicBot`** the new bot wins 63.8 % (63.2–64.5), one point
+  more than today's 62.8 % (62.2–63.5) on the same deals, but under the
+  65 % this spec asked for. The 65 % came from runs of 500 matches
+  (63.4–66.2 % in the roadmap); over 20,000, today's bot doesn't reach it
+  either. From now on the criterion against `HeuristicBot` is not doing
+  worse than the previous bot on the same deals, which this change
+  meets.
 
 ## Boundaries
 

@@ -35,6 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
+| M6 · Bots: el final de la partida | in progress (#129 #130 done) | #129 … #142 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -54,6 +55,31 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-11-30 · A «no quiero» that gives the match is never said (#129).**
+  The first issue of «M6 · Bots: el final de la partida». A «no quiero» is
+  scored at once and ends the match if it takes the rivals to the target
+  (R-FIN-2); the bots answered on a break-even in tantos and lost matches
+  for one tanto. Spec: `docs/specs/2026-11-30-no-quiero-that-ends-match.md`.
+  - **Answering an envite** (not an órdago) whose «no quiero» takes the
+    rivals to the target, a bot never refuses: where it would, it says
+    quiero, also when its partner could still answer. Raises and órdagos it
+    would say anyway stay.
+  - **Opening a lance** one tanto short of the target, it envida 2 with any
+    hand: the rivals' «no quiero» takes it out. An órdago it would throw
+    still goes first.
+  - **Measured** over 20,000 duplicate matches on the same deals: 50.3 %
+    (49.6–51.0) against the bot before; the answering rule alone, 50.0 %
+    (49.3–50.6), so the opening rule doesn't cost. Between today's bots
+    1,197 of 20,000 matches ended by refusing an envite; now none (the 522
+    refused órdagos are #131's). Hands per match unchanged (8.02).
+  - **Against `HeuristicBot`**: 63.8 % (63.2–64.5), against 62.8 %
+    (62.2–63.5) before on the same deals. The 65 % recorded before came
+    from runs of 500 matches; over 20,000 the bot before reaches 62.8 %.
+    From now on the criterion is not doing worse than the previous bot
+    on the same deals.
+  - **The arena** reports hands per match (the milestone's metric) and the
+    matches each team lost by its own «no quiero».
 
 - **2026-11-30 · The chance of winning a juego from the score (#130).**
   The base of M6: `matchChance(us, them, target, mano:)`

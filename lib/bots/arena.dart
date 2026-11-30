@@ -80,12 +80,12 @@ ArenaResult playArena({
       final bots = [
         for (final seat in seats) teamOf(seat) == aTeam ? a(random) : b(random),
       ];
-      final winner = _play(
+      final winner = playMatch(
         MatchState.start(seed: matchSeed, rules: rules),
         bots,
-        onHand: (hand) {
+        onHand: (match) {
           for (final team in [0, 1]) {
-            _record(team == aTeam ? styleA : styleB, hand, team);
+            _record(team == aTeam ? styleA : styleB, match.hand, team);
           }
         },
       );
@@ -97,19 +97,22 @@ ArenaResult playArena({
   return ArenaResult(matches: pairs * 2, winsA: winsA, a: styleA, b: styleB);
 }
 
-int _play(
+/// Plays [start] to the end of its juego with [bots] in their seats and
+/// returns the winning team. [onHand] sees the match as each hand ends,
+/// still holding the score at its deal.
+int playMatch(
   MatchState start,
   List<Bot> bots, {
-  required void Function(HandState hand) onHand,
+  required void Function(MatchState match) onHand,
 }) {
   var match = start;
   while (true) {
     if (match.isOver) {
-      onHand(match.hand);
+      onHand(match);
       return match.winner!;
     }
     if (match.isCounted) {
-      onHand(match.hand);
+      onHand(match);
       match = match.nextHand();
       continue;
     }

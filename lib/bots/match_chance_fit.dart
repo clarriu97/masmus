@@ -1,0 +1,182 @@
+import 'dart:math';
+
+import '../game/match.dart';
+import '../game/rules.dart';
+import '../game/table.dart';
+import 'arena.dart';
+import 'bot.dart';
+import 'heuristic_bot.dart';
+import 'match_chance.dart';
+import 'strategic_bot.dart';
+
+/// A score at a deal, seen from one pair: its tantos, the rivals' and
+/// whether it is mano in that hand.
+typedef ScoreCell = ({int us, int them, bool mano});
+
+/// How many times a pair was dealt a hand at a [ScoreCell], and how many of
+/// those juegos it went on to win.
+final class Tally {
+  var deals = 0;
+  var wins = 0;
+}
+
+/// Who won the juego from each score at which a hand was dealt.
+final class ScoreTable {
+  final cells = <ScoreCell, Tally>{};
+  var matches = 0;
+  var hands = 0;
+
+  void add(ScoreCell cell, {required bool won}) {
+    final tally = cells.putIfAbsent(cell, Tally.new);
+    tally.deals++;
+    if (won) {
+      tally.wins++;
+    }
+  }
+
+  void addAll(ScoreTable other) {
+    matches += other.matches;
+    hands += other.hands;
+    other.cells.forEach((cell, tally) {
+      final mine = cells.putIfAbsent(cell, Tally.new);
+      mine.deals += tally.deals;
+      mine.wins += tally.wins;
+    });
+  }
+}
+
+Bot _calculador(Random random) => StrategicBot(Personality.calculador, random);
+
+/// Plays [matches] juegos with [bot] in all four seats, seeded from [seed]
+/// on, and tallies who won from every deal.
+ScoreTable measureScores({
+  required int matches,
+  int seed = 0,
+  Rules rules = const Rules(),
+  BotFactory bot = _calculador,
+}) {
+  final table = ScoreTable();
+  for (var i = 0; i < matches; i++) {
+    final matchSeed = seed + i;
+    final random = Random(matchSeed);
+    final deals = <(List<int>, int)>[];
+    final winner = playMatch(MatchState.start(seed: matchSeed, rules: rules), [
+      for (final _ in seats) bot(random),
+    ], onHand: (match) => deals.add((match.score, teamOf(match.hand.mano))));
+    table
+      ..matches += 1
+      ..hands += deals.length;
+    for (final (score, manoTeam) in deals) {
+      for (final team in [0, 1]) {
+        table.add((
+          us: score[team],
+          them: score[1 - team],
+          mano: manoTeam == team,
+        ), won: winner == team);
+      }
+    }
+  }
+  return table;
+}
+
+/// The constants of [matchChance] that make [table] likeliest, with their
+/// standard errors. Deals of one match are correlated, so the errors are
+/// somewhat optimistic.
+({double a, double m, double aError, double mError}) fitMatchChance(
+  ScoreTable table, {
+  required int target,
+}) {
+  var a = 0.0;
+  var m = 0.0;
+  var information = (aa: 0.0, am: 0.0, mm: 0.0);
+  for (var step = 0; step < 50; step++) {
+    var gradientA = 0.0;
+    var gradientM = 0.0;
+    var aa = 0.0;
+    var am = 0.0;
+    var mm = 0.0;
+    table.cells.forEach((cell, tally) {
+      final root = sqrt(2 * target - cell.us - cell.them);
+      final lead = (cell.us - cell.them) / root;
+      final mano = (cell.mano ? 1 : -1) / root;
+      final chance = matchChance(
+        cell.us,
+        cell.them,
+        target,
+        mano: cell.mano,
+        a: a,
+        m: m,
+      );
+      final residual = tally.wins - tally.deals * chance;
+      gradientA += residual * lead;
+      gradientM += residual * mano;
+      final weight = tally.deals * chance * (1 - chance);
+      aa += weight * lead * lead;
+      am += weight * lead * mano;
+      mm += weight * mano * mano;
+    });
+    information = (aa: aa, am: am, mm: mm);
+    final determinant = aa * mm - am * am;
+    final stepA = (mm * gradientA - am * gradientM) / determinant;
+    final stepM = (aa * gradientM - am * gradientA) / determinant;
+    a += stepA;
+    m += stepM;
+    if (stepA.abs() < 1e-10 && stepM.abs() < 1e-10) {
+      break;
+    }
+  }
+  final (:aa, :am, :mm) = information;
+  final determinant = aa * mm - am * am;
+  return (
+    a: a,
+    m: m,
+    aError: sqrt(mm / determinant),
+    mError: sqrt(aa / determinant),
+  );
+}
+
+/// Deals whose predicted chance fell in one tenth of 0–1.
+typedef CalibrationBin = ({
+  int decile,
+  int deals,
+  double predicted,
+  double observed,
+});
+
+/// The deals of [table] grouped by the decile of their predicted chance,
+/// with the mean predicted and the observed rate of each. Empty deciles are
+/// left out.
+List<CalibrationBin> calibration(
+  ScoreTable table, {
+  required int target,
+  double a = matchChanceA,
+  double m = matchChanceM,
+}) {
+  final deals = List.filled(10, 0);
+  final predicted = List.filled(10, 0.0);
+  final wins = List.filled(10, 0);
+  table.cells.forEach((cell, tally) {
+    final chance = matchChance(
+      cell.us,
+      cell.them,
+      target,
+      mano: cell.mano,
+      a: a,
+      m: m,
+    );
+    final decile = min((chance * 10).floor(), 9);
+    deals[decile] += tally.deals;
+    predicted[decile] += chance * tally.deals;
+    wins[decile] += tally.wins;
+  });
+  return [
+    for (var decile = 0; decile < 10; decile++)
+      if (deals[decile] > 0)
+        (
+          decile: decile,
+          deals: deals[decile],
+          predicted: predicted[decile] / deals[decile],
+          observed: wins[decile] / deals[decile],
+        ),
+  ];
+}

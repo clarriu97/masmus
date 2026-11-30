@@ -1,0 +1,150 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:masmus/bots/heuristic_bot.dart';
+import 'package:masmus/bots/match_chance.dart';
+import 'package:masmus/bots/match_chance_fit.dart';
+import 'package:masmus/game/rules.dart';
+
+/// Every cell short of 40, each dealt [deals] times and won as the model
+/// with [a] and [m] says.
+ScoreTable _drawn({required double a, required double m, int deals = 20}) {
+  final random = Random(7);
+  final table = ScoreTable();
+  for (var us = 0; us < 40; us++) {
+    for (var them = 0; them < 40; them++) {
+      for (final mano in [true, false]) {
+        final chance = matchChance(us, them, 40, mano: mano, a: a, m: m);
+        for (var i = 0; i < deals; i++) {
+          table.add((
+            us: us,
+            them: them,
+            mano: mano,
+          ), won: random.nextDouble() < chance);
+        }
+      }
+    }
+  }
+  return table;
+}
+
+void main() {
+  group('fitting', () {
+    for (final (a, m) in [(0.6, 0.2), (matchChanceA, matchChanceM)]) {
+      test('recovers a = $a and m = $m from a table drawn from them', () {
+        final fit = fitMatchChance(_drawn(a: a, m: m), target: 40);
+        expect(fit.a, closeTo(a, 3 * fit.aError));
+        expect(fit.m, closeTo(m, 3 * fit.mError));
+        expect(fit.aError, inExclusiveRange(0, 0.05));
+        expect(fit.mError, inExclusiveRange(0, 0.1));
+      });
+    }
+
+    test('fits to a target of 30 too', () {
+      final random = Random(3);
+      final table = ScoreTable();
+      for (var us = 0; us < 30; us++) {
+        for (var them = 0; them < 30; them++) {
+          for (final mano in [true, false]) {
+            final chance = matchChance(us, them, 30, mano: mano, a: 0.9, m: 0);
+            for (var i = 0; i < 30; i++) {
+              table.add((
+                us: us,
+                them: them,
+                mano: mano,
+              ), won: random.nextDouble() < chance);
+            }
+          }
+        }
+      }
+      final fit = fitMatchChance(table, target: 30);
+      expect(fit.a, closeTo(0.9, 3 * fit.aError));
+      expect(fit.m, closeTo(0, 3 * fit.mError));
+    });
+  });
+
+  test('calibration groups deals by decile of the predicted chance', () {
+    final table = ScoreTable()
+      ..add((us: 0, them: 0, mano: true), won: true)
+      ..add((us: 0, them: 0, mano: true), won: false)
+      ..add((us: 0, them: 0, mano: false), won: false)
+      ..add((us: 35, them: 25, mano: true), won: true);
+    final bins = calibration(table, target: 40);
+    final manoChance = matchChance(0, 0, 40, mano: true);
+    final postreChance = matchChance(0, 0, 40, mano: false);
+    final leadChance = matchChance(35, 25, 40, mano: true);
+    expect(bins.map((bin) => bin.decile), [4, 5, 8]);
+    expect(bins.map((bin) => bin.deals), [1, 2, 1]);
+    expect(bins[0].predicted, closeTo(postreChance, 1e-12));
+    expect(bins[0].observed, 0);
+    expect(bins[1].predicted, closeTo(manoChance, 1e-12));
+    expect(bins[1].observed, 0.5);
+    expect(bins[2].predicted, closeTo(leadChance, 1e-12));
+    expect(bins.last.observed, 1);
+  });
+
+  group('measuring', () {
+    final table = measureScores(matches: 6, seed: 11);
+
+    test('counts every deal once for each pair', () {
+      var deals = 0;
+      var wins = 0;
+      var mirroredDeals = 0;
+      table.cells.forEach((cell, tally) {
+        deals += tally.deals;
+        wins += tally.wins;
+        final mirror =
+            table.cells[(us: cell.them, them: cell.us, mano: !cell.mano)];
+        mirroredDeals += mirror?.deals ?? 0;
+        expect(tally.wins + (mirror?.wins ?? 0), tally.deals);
+      });
+      expect(table.matches, 6);
+      expect(deals, 2 * table.hands);
+      expect(mirroredDeals, deals);
+      expect(wins, table.hands);
+      expect(table.hands, greaterThanOrEqualTo(6));
+    });
+
+    test('starts every match at 0–0', () {
+      final opening =
+          (table.cells[(us: 0, them: 0, mano: true)]?.deals ?? 0) +
+          (table.cells[(us: 0, them: 0, mano: false)]?.deals ?? 0);
+      expect(opening, greaterThanOrEqualTo(2 * 6));
+    });
+
+    test('plays the same matches for the same seed', () {
+      final again = measureScores(matches: 6, seed: 11);
+      expect(again.hands, table.hands);
+      expect(again.cells.length, table.cells.length);
+      table.cells.forEach((cell, tally) {
+        expect(again.cells[cell]?.deals, tally.deals);
+        expect(again.cells[cell]?.wins, tally.wins);
+      });
+    });
+
+    test('plays to the rules it is given', () {
+      final thirty = measureScores(
+        matches: 2,
+        seed: 1,
+        rules: const Rules(target: 30),
+        bot: (random) => HeuristicBot(Personality.calculador, random),
+      );
+      expect(thirty.matches, 2);
+      for (final cell in thirty.cells.keys) {
+        expect(cell.us, lessThan(30));
+        expect(cell.them, lessThan(30));
+      }
+    });
+
+    test('adds up tables', () {
+      final sum = ScoreTable()
+        ..addAll(table)
+        ..addAll(table);
+      expect(sum.matches, 12);
+      expect(sum.hands, 2 * table.hands);
+      table.cells.forEach((cell, tally) {
+        expect(sum.cells[cell]!.deals, 2 * tally.deals);
+      });
+    });
+  });
+}

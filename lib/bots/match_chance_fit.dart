@@ -157,8 +157,8 @@ typedef CalibrationBin = ({
 List<CalibrationBin> calibration(
   ScoreTable table, {
   required int target,
-  double a = matchChanceA,
-  double m = matchChanceM,
+  double? a,
+  double? m,
 }) {
   final deals = List.filled(10, 0);
   final predicted = List.filled(10, 0.0);

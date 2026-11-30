@@ -69,8 +69,8 @@ ${table.matches} matches (seeds $seed–${seed + matches - 1}), ${table.hands} h
 
 | | In the code | Fitted |
 |---|---|---|
-| a | $matchChanceA | ${interval(fit.a, fit.aError)} |
-| m | $matchChanceM | ${interval(fit.m, fit.mError)} |
+| a | ${matchChanceConstants[target]!.a} | ${interval(fit.a, fit.aError)} |
+| m | ${matchChanceConstants[target]!.m} | ${interval(fit.m, fit.mError)} |
 
 Calibration by decile of the predicted chance (deals of one match are
 correlated, so the intervals are somewhat optimistic):

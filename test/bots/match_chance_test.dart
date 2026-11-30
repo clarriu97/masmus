@@ -97,6 +97,18 @@ void main() {
     });
   });
 
+  test('each target has its own constants', () {
+    expect(matchChanceConstants.keys, unorderedEquals(_targets));
+    for (final target in _targets) {
+      final (:a, :m) = matchChanceConstants[target]!;
+      expect(
+        matchChance(target - 5, target - 10, target, mano: true),
+        matchChance(target - 5, target - 10, target, mano: true, a: a, m: m),
+      );
+    }
+    expect(matchChanceConstants[30], isNot(matchChanceConstants[40]));
+  });
+
   test('takes other constants', () {
     expect(matchChance(10, 0, 40, mano: true, a: 0, m: 0), 0.5);
   });

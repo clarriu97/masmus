@@ -35,7 +35,7 @@ ScoreTable _drawn({required double a, required double m, int deals = 20}) {
 
 void main() {
   group('fitting', () {
-    for (final (a, m) in [(0.6, 0.2), (matchChanceA, matchChanceM)]) {
+    for (final (a, m) in [(0.6, 0.2), (0.755, 0.116)]) {
       test('recovers a = $a and m = $m from a table drawn from them', () {
         final fit = fitMatchChance(_drawn(a: a, m: m), target: 40);
         expect(fit.a, closeTo(a, 3 * fit.aError));
@@ -186,21 +186,28 @@ void main() {
 
   /// More matches locally: `MATCH_CHANCE_MATCHES=20000 flutter test
   /// test/bots/match_chance_fit_test.dart`. The tolerance shrinks with them.
-  test('the shipped constants still fit the bots', () {
-    final matches =
-        int.tryParse(Platform.environment['MATCH_CHANCE_MATCHES'] ?? '') ?? 200;
-    final table = measureScores(matches: matches, seed: 1);
-    for (final bin in calibration(table, target: 40)) {
-      if (bin.deals < 50) {
-        continue;
-      }
-      final p = bin.predicted;
-      final tolerance = 3 * sqrt(2 * p * (1 - p) / bin.deals);
-      expect(
-        bin.observed,
-        closeTo(p, tolerance),
-        reason: 'decile ${bin.decile}, ${bin.deals} deals',
+  for (final target in [30, 40]) {
+    test('the shipped constants still fit the bots to $target', () {
+      final matches =
+          int.tryParse(Platform.environment['MATCH_CHANCE_MATCHES'] ?? '') ??
+          200;
+      final table = measureScores(
+        matches: matches,
+        seed: 1,
+        rules: Rules(target: target),
       );
-    }
-  }, timeout: const Timeout(Duration(minutes: 5)));
+      for (final bin in calibration(table, target: target)) {
+        if (bin.deals < 50) {
+          continue;
+        }
+        final p = bin.predicted;
+        final tolerance = 3 * sqrt(2 * p * (1 - p) / bin.deals);
+        expect(
+          bin.observed,
+          closeTo(p, tolerance),
+          reason: 'decile ${bin.decile}, ${bin.deals} deals',
+        );
+      }
+    }, timeout: const Timeout(Duration(minutes: 30)));
+  }
 }

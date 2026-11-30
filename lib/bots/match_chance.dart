@@ -1,22 +1,25 @@
 import 'dart:math';
 
-/// How much each tanto of difference weighs, relative to what is left.
-/// Fitted on the current bots by `tool/match_chance.dart`.
-const matchChanceA = 0.781;
-
-/// What being mano is worth, relative to what is left.
-const matchChanceM = 0.090;
+/// For each target: how much each tanto of difference weighs ([a]) and
+/// what being mano is worth ([m]), relative to what is left. Fitted on the
+/// current bots by `tool/match_chance.dart`, 20,000 matches each; matches to
+/// 30 are shorter in hands, so they get their own.
+const matchChanceConstants = <int, ({double a, double m})>{
+  30: (a: 0.784, m: 0.138),
+  40: (a: 0.755, m: 0.116),
+};
 
 /// The chance that the pair with [us] tantos wins the juego against [them],
 /// playing to [target], from the deal of a hand in which that pair is [mano]
-/// or not: σ((a·(needThem − needUs) ± m) / √(needUs + needThem)).
+/// or not, with the [matchChanceConstants] of [target] unless given:
+/// σ((a·(needThem − needUs) ± m) / √(needUs + needThem)).
 double matchChance(
   int us,
   int them,
   int target, {
   required bool mano,
-  double a = matchChanceA,
-  double m = matchChanceM,
+  double? a,
+  double? m,
 }) {
   assert(us >= 0 && them >= 0);
   assert(us < target || them < target);
@@ -26,6 +29,9 @@ double matchChance(
   if (them >= target) {
     return 0;
   }
+  final constants = matchChanceConstants[target]!;
+  a ??= constants.a;
+  m ??= constants.m;
   final needUs = target - us;
   final needThem = target - them;
   final x =

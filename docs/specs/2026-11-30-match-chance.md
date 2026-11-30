@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # The chance of winning the match from the score (#130)
 
@@ -30,18 +30,24 @@ a = 0.781, m = 0.090
 `lib/bots/match_chance.dart`:
 
 ```dart
-const matchChanceA = 0.781;
-const matchChanceM = 0.090;
+const matchChanceConstants = <int, ({double a, double m})>{
+  30: (a: 0.784, m: 0.138),
+  40: (a: 0.755, m: 0.116),
+};
 
 double matchChance(
   int us,
   int them,
   int target, {
   required bool mano,
-  double a = matchChanceA,
-  double m = matchChanceM,
+  double? a, // defaults to the target's constants
+  double? m,
 });
 ```
+
+As built: the measurement at 30 (below) asked for constants per target, and
+the refit at 40 on 20,000 matches moved `a` from the research's 0.781 to
+0.755.
 
 - **Inputs.** `us` and `them` are the two pairs' tantos in the current juego,
   seen from the pair asking; `target` is `Rules.target` (30 or 40).
@@ -112,6 +118,16 @@ CLI in `tool/match_chance.dart`, as `lib/bots/arena.dart` and
 
 ## Thirty tantos
 
+Result (20,000 matches each, seeds 1–20,000): at 40, a = 0.755
+(0.749–0.762), m = 0.116 (0.068–0.164); at 30, a = 0.784 (0.775–0.792),
+m = 0.138 (0.089–0.188), with 5.9 hands per match against 8.0. The 40
+constants miss decile 1 at 30 beyond the tolerance, so each target has its
+own pair.
+
+The mano of the first hand is the one dealt to: in mus corrido whoever cuts
+becomes mano (R-MUS-5), and counting that mano, who cut on good cards,
+inflated m to 0.25.
+
 Before merging, the tool runs 20,000 matches at a target of 30. Criterion:
 if the 40 constants calibrate the 30 table within the same tolerance as the
 drift test applies at that size, one pair of constants serves both targets.
@@ -154,10 +170,10 @@ numbers go in the PR and in the roadmap decision.
   sample, so `MATCH_CHANCE_MATCHES=20000 flutter test
   test/bots/match_chance_fit_test.dart` is a strict check, as
   `SIMULATION_MATCHES` is for the simulation.
-- **Speed**: the default sample must keep that test under ~15 s on a
-  development Mac (200 matches ≈ 13 s measured with the research script), so
-  `tool/ci.sh` stays near its minute. If it doesn't, the default drops to
-  what does, and the spec records it.
+- **Speed**: as built it runs for each target, 200 matches each, seeds
+  from 100,001 (outside the fitted sample). Under `flutter test` that is
+  ~90 s at 40 and ~70 s at 30 on its own, but it runs beside
+  `strategic_bot_test.dart` (3:20): the whole suite went from 195 to 201 s.
 
 ## Commands
 

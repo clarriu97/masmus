@@ -48,7 +48,9 @@ final class ScoreTable {
 Bot _calculador(Random random) => StrategicBot(Personality.calculador, random);
 
 /// Plays [matches] juegos with [bot] in all four seats, seeded from [seed]
-/// on, and tallies who won from every deal.
+/// on, and tallies who won from every deal. The mano is the one dealt to:
+/// in the first hand's mus corrido whoever cuts becomes mano (R-MUS-5), and
+/// cutting already says the cards are good.
 ScoreTable measureScores({
   required int matches,
   int seed = 0,
@@ -59,10 +61,16 @@ ScoreTable measureScores({
   for (var i = 0; i < matches; i++) {
     final matchSeed = seed + i;
     final random = Random(matchSeed);
+    final start = MatchState.start(seed: matchSeed, rules: rules);
     final deals = <(List<int>, int)>[];
-    final winner = playMatch(MatchState.start(seed: matchSeed, rules: rules), [
-      for (final _ in seats) bot(random),
-    ], onHand: (match) => deals.add((match.score, teamOf(match.hand.mano))));
+    final winner = playMatch(
+      start,
+      [for (final _ in seats) bot(random)],
+      onHand: (match) => deals.add((
+        match.score,
+        teamOf(match.handNumber == 1 ? start.hand.mano : match.hand.mano),
+      )),
+    );
     table
       ..matches += 1
       ..hands += deals.length;

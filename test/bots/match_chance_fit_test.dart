@@ -2,10 +2,14 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:masmus/bots/arena.dart';
+import 'package:masmus/bots/bot.dart';
 import 'package:masmus/bots/heuristic_bot.dart';
 import 'package:masmus/bots/match_chance.dart';
 import 'package:masmus/bots/match_chance_fit.dart';
+import 'package:masmus/game/match.dart';
 import 'package:masmus/game/rules.dart';
+import 'package:masmus/game/table.dart';
 
 /// Every cell short of 40, each dealt [deals] times and won as the model
 /// with [a] and [m] says.
@@ -111,6 +115,37 @@ void main() {
           (table.cells[(us: 0, them: 0, mano: true)]?.deals ?? 0) +
           (table.cells[(us: 0, them: 0, mano: false)]?.deals ?? 0);
       expect(opening, greaterThanOrEqualTo(2 * 6));
+    });
+
+    test('takes the mano of the deal, not the one mus corrido moved to', () {
+      Bot heuristic(Random random) =>
+          HeuristicBot(Personality.calculador, random);
+      var moved = 0;
+      for (var seed = 0; seed < 20; seed++) {
+        final start = MatchState.start(seed: seed);
+        final random = Random(seed);
+        var firstMano = start.hand.mano;
+        final winner = playMatch(
+          start,
+          [for (final _ in seats) heuristic(random)],
+          onHand: (match) {
+            if (match.handNumber == 1) {
+              firstMano = match.hand.mano;
+            }
+          },
+        );
+        if (teamOf(firstMano) != teamOf(start.hand.mano)) {
+          moved++;
+        }
+        final table = measureScores(matches: 1, seed: seed, bot: heuristic);
+        final manoTeam = teamOf(start.hand.mano);
+        expect(
+          table.cells[(us: 0, them: 0, mano: true)]!.wins,
+          winner == manoTeam ? 1 : 0,
+          reason: 'seed $seed',
+        );
+      }
+      expect(moved, greaterThan(0));
     });
 
     test('plays the same matches for the same seed', () {

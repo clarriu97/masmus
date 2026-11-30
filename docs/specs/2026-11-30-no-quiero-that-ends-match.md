@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # A «no quiero» that ends the match is never said (#129)
 

@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # The chance of winning the match from the score (#130)
 

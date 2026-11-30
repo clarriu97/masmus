@@ -420,15 +420,13 @@ void main() {
   });
 
   group('a «no quiero» that ends the match (#129)', () {
-    List<Move> everyone(MatchState match, int seat, {int? advisor}) => [
+    List<Move> choices(SeatView Function() view) => [
       for (final personality in Personality.values)
         for (final seed in _seeds)
-          StrategicBot(personality, Random(seed)).choose(
-            advisor == null
-                ? SeatView.of(match, seat)
-                : SeatView.advising(match, advisor),
-          ),
+          StrategicBot(personality, Random(seed)).choose(view()),
     ];
+    List<Move> everyone(MatchState match, int seat) =>
+        choices(() => SeatView.of(match, seat));
 
     const passGrandeAndChica = [
       (1, Paso()),
@@ -516,10 +514,21 @@ void main() {
       expect(everyone(pares(const [30, 38]), 0), contains(isA<NoQuiero>()));
     });
 
-    MatchState chica(List<int> score, {int mano = 0, int target = 40}) {
+    MatchState chica(
+      List<int> score, {
+      int mano = 0,
+      int seat = 0,
+      int target = 40,
+    }) {
       final match = _playAll(
         _match(
-          {0: 'R R C S', ..._filler},
+          {
+            0: '4 5 6 7',
+            1: '4 5 6 7',
+            2: '4 5 6 7',
+            3: '4 5 6 7',
+            seat: 'R R C S',
+          },
           mano: mano,
           score: score,
           rules: Rules(target: target),
@@ -527,12 +536,12 @@ void main() {
         [
           (mano, const NoHayMus()),
           for (var i = 0; i < 4; i++) ((mano + i) % 4, const Paso()),
-          for (var i = 0; i < 4 && (mano + i) % 4 != 0; i++)
+          for (var i = 0; i < 4 && (mano + i) % 4 != seat; i++)
             ((mano + i) % 4, const Paso()),
         ],
       );
       expect(_playing(match, Lance.chica), isTrue);
-      expect(match.hand.turn, 0);
+      expect(match.hand.turn, seat);
       expect(match.hand.phase, isA<LanceTurn>());
       expect((match.hand.phase as LanceTurn).envite, isNull);
       return match;
@@ -560,13 +569,29 @@ void main() {
       );
     });
 
+    test('from either seat of the pair', () {
+      expect(
+        everyone(chica(const [39, 38], mano: 2, seat: 2), 2),
+        everyElement(isA<Envido>().having((e) => e.amount, 'amount', 2)),
+      );
+    });
+
+    test('a hand worth an órdago still throws it before the envite', () {
+      final match = _playAll(
+        _match({0: 'R R R R', ..._filler}, score: const [39, 38]),
+        [(0, const NoHayMus())],
+      );
+      expect(_playing(match, Lance.grande), isTrue);
+      expect(everyone(match, 0), contains(isA<Ordago>()));
+    });
+
     test('two tantos short, opens as today', () {
       expect(everyone(chica(const [38, 38]), 0), contains(isA<Paso>()));
     });
 
     test('advising its partner, never advises refusing', () {
       expect(
-        everyone(pares(const [38, 39]), 0, advisor: 2),
+        choices(() => SeatView.advising(pares(const [38, 39]), 2)),
         everyElement(isNot(isA<NoQuiero>())),
       );
     });

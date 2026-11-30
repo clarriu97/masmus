@@ -110,7 +110,7 @@ final class StrategicBot implements Bot {
         (_continuing(view, give: 0) < 0.15 && chance >= 0.6)) {
       return const Ordago();
     }
-    if (chance >= 0.64 - boldness * 0.1 || _refusalTakesUsOut(view)) {
+    if (chance >= 0.64 - boldness * 0.1 || _theirNoQuieroWins(view)) {
       return const Envido(minEnvido);
     }
     final bluffs =
@@ -121,7 +121,7 @@ final class StrategicBot implements Bot {
 
   /// A «no quiero» to an opening envite pays 1 at once (R-ENV-6): one
   /// tanto short of the target, it wins the match (R-FIN-2).
-  bool _refusalTakesUsOut(SeatView view) =>
+  bool _theirNoQuieroWins(SeatView view) =>
       view.score[teamOf(view.seat)] + 1 >= view.rules.target;
 
   Move _answer(SeatView view, Lance lance, double chance, Envite envite) {
@@ -178,15 +178,13 @@ final class StrategicBot implements Bot {
     if (bluffsAgain) {
       return const Envido(minEnvido);
     }
-    return _refusingEndsTheMatch(view, envite)
-        ? const Quiero()
-        : const NoQuiero();
+    return _ourNoQuieroLoses(view, envite) ? const Quiero() : const NoQuiero();
   }
 
   /// A «no quiero» is scored at once and ends the match if it takes the
   /// rivals to the target (R-FIN-2): refusing loses for sure, accepting
   /// doesn't.
-  bool _refusingEndsTheMatch(SeatView view, Envite envite) =>
+  bool _ourNoQuieroLoses(SeatView view, Envite envite) =>
       view.score[1 - teamOf(view.seat)] + envite.noQuieroPoints >=
       view.rules.target;
 

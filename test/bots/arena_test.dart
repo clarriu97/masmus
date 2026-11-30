@@ -81,6 +81,7 @@ void main() {
 
   test('hands per match are the hands each team played over the matches', () {
     final result = playArena(a: RandomBot.new, b: RandomBot.new, pairs: 20);
+    expect(result.a.hands, result.b.hands);
     expect(result.handsPerMatch, result.a.hands / result.matches);
     expect(result.handsPerMatch, greaterThan(1));
   });
@@ -94,6 +95,10 @@ void main() {
     );
     final b = result.b;
     expect(b.noQuieroLosses, lessThanOrEqualTo(result.winsA));
+    expect(
+      result.a.noQuieroLosses,
+      lessThanOrEqualTo(result.matches - result.winsA),
+    );
     expect(b.noQuieroLossesToOrdago, greaterThan(0));
     expect(b.noQuieroLossesToOrdago, lessThan(b.noQuieroLosses));
   });

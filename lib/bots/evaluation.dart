@@ -27,7 +27,7 @@ Future<List<R>> inParallel<R>(
     while (next < ranges.length) {
       final index = next++;
       final (from, to) = ranges[index];
-      results[index] = await Isolate.run(() => run(from, to));
+      results[index] = await _inIsolate(run, from, to);
       done += to - from;
       onProgress?.call(done);
     }
@@ -51,3 +51,9 @@ Future<List<R>> inChunks<R>({
   workers: workers,
   onProgress: onProgress,
 );
+
+/// Built apart so that the closure sent to the isolate holds [run], [from]
+/// and [to] only, never what the caller's closures hold (a progress sink
+/// can't be sent).
+Future<R> _inIsolate<R>(R Function(int from, int to) run, int from, int to) =>
+    Isolate.run(() => run(from, to));

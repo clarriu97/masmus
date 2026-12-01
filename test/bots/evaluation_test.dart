@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +75,20 @@ void main() {
       );
       expect(seen, hasLength(3));
       expect(seen.last, 25);
+    });
+
+    test('progress may hold what can\'t be sent to an isolate', () async {
+      final sink = StreamController<int>();
+      final seen = <int>[];
+      sink.stream.listen(seen.add);
+      await inChunks(
+        count: 4,
+        chunk: 2,
+        run: (from, to) => to,
+        onProgress: sink.add,
+      );
+      await sink.close();
+      expect(seen, [2, 4]);
     });
 
     test('nothing to run gives nothing', () async {

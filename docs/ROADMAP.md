@@ -55,6 +55,30 @@ or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
 
+- **2026-11-30 · The chance of winning a juego from the score (#130).**
+  The base of M6: `matchChance(us, them, target, mano:)`
+  (`lib/bots/match_chance.dart`) gives the chance that a pair wins the
+  juego from the score at a deal, σ((a·(needThem − needUs) ± m) /
+  √(needUs + needThem)), + m when that pair is mano in the hand dealt. 1
+  once a pair reached the target, 0 once the rivals did. It changes no
+  decision yet: #131 replaces `_continuing` with it.
+  - **Fitted** by `tool/match_chance.dart` on 20,000 matches of El
+    Calculador in all four seats, per target, since matches to 30 are
+    shorter (5.9 hands against 8.0) and the curve differs:
+
+    | Target | a | m |
+    |---|---|---|
+    | 40 | 0.755 (0.749–0.762) | 0.116 (0.068–0.164) |
+    | 30 | 0.784 (0.775–0.792) | 0.138 (0.089–0.188) |
+
+    Calibrated by decile within 0.005 at 40 and 0.007 at 30. The research
+    had fitted a = 0.781 at 40 on other seeds; on these it misses two
+    deciles by 0.012. The mano is the one dealt to: in the first hand's mus
+    corrido whoever cuts becomes mano, and counting that one inflates m.
+  - **When the bots' style changes**, refit:
+    `dart run tool/match_chance.dart 40 20000` and `30 20000`. A test
+    plays seeded matches to each target and fails when a decile drifts
+    beyond 3·√(2p(1−p)/n); `MATCH_CHANCE_MATCHES=20000` makes it strict.
 - **2026-11-24 · Uploads to TestFlight (#42).** `tool/ci.sh build-ipa`
   builds the `.ipa` with the release flags and automatic, cloud-managed
   signing (`xcodebuild -allowProvisioningUpdates`, no certificate kept
@@ -747,6 +771,7 @@ or right after; business model; languages at launch; license.
 | Rules of the game | `docs/RULES.md`: rule ids `R-…`, examples `E-…`, whole hands `S-…` |
 | CI | `.github/workflows/`: `flutter.yml` (PR checks: `analyze`, `test`, `goldens` on macOS), `builds.yml` (release builds on `master`), `e2e.yml` (e2e on 2 iPhones and 2 Android APIs, release smoke; after merges, nightly, tags), `release.yml` (`v*` tags, ends uploading to Play), `play.yml` (signed bundle and store listing to Google Play, by hand or from Release), `testflight.yml` (signed `.ipa` to TestFlight, by hand); `tool/ci.sh` runs the same locally; gates and releasing in `docs/RELEASING.md` |
 | Branch protection | `master`: required `analyze`, `test`, `goldens` and `local-e2e` (reported by `tool/ci.sh all`); up to date with `master`; linear history; applies to admins; squash merge only, branches deleted on merge |
+| Chance of winning a juego | `lib/bots/match_chance.dart` (constants per target), measured and refitted by `lib/bots/match_chance_fit.dart` and `tool/match_chance.dart` |
 | Agent skills | `.claude/skills/` (`.agents` symlink), third-party ones pinned in `skills-lock.json` |
 | App ids | bundle id / applicationId `dev.larri.masmus`; display name «Más Mus» |
 | Icon and splash | `test/goldens/branding_test.dart` → `assets/branding/` → `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create` |

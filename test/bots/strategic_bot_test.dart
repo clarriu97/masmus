@@ -263,6 +263,28 @@ void main() {
         },
       );
 
+      test('an órdago over a raise pays what was accepted if refused', () {
+        MatchState overARaise(List<int> score) => _playAll(
+          _match({0: '4 5 6 7', ..._filler}, mano: 1, score: score),
+          [
+            (1, const NoHayMus()),
+            (1, const Envido(2)),
+            (2, const Envido(2)),
+            (3, const Ordago()),
+          ],
+        );
+        expect(
+          _choices(overARaise(const [36, 36]), 0),
+          everyElement(isA<Quiero>()),
+          reason: 'refusing gives 4 and the match',
+        );
+        expect(
+          _choices(overARaise(const [36, 35]), 0),
+          everyElement(isA<NoQuiero>()),
+          reason: 'refusing gives 4 and leaves them at 39',
+        );
+      });
+
       test('never refuses when refusing hands the rivals the match', () {
         for (final (rules, score) in [
           (forty, const [38, 39]),

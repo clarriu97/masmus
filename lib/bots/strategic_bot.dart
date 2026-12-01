@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import '../game/cards.dart';
 import '../game/event.dart';
@@ -287,22 +288,18 @@ final class StrategicBot implements Bot {
             if (mask & (1 << i) != 0) cards[i],
         ],
     ];
-    final screen = _deals(knowledge, screenDeals);
+    final screen = knowledge.drawOrders(_random, screenDeals);
     final best = _ranked(knowledge, discards, screen).take(finalists).toList();
     return _ranked(knowledge, best, [
       ...screen,
-      ..._deals(knowledge, finalDeals),
+      ...knowledge.drawOrders(_random, finalDeals),
     ]).first;
   }
-
-  List<List<PlayingCard>> _deals(Knowledge knowledge, int count) => [
-    for (var i = 0; i < count; i++) [...knowledge.unseen]..shuffle(_random),
-  ];
 
   List<List<PlayingCard>> _ranked(
     Knowledge knowledge,
     List<List<PlayingCard>> discards,
-    List<List<PlayingCard>> deals,
+    List<Int32List> deals,
   ) {
     final scores = {
       for (final discard in discards)

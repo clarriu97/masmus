@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # Accept an órdago on the real chance of winning the match (#131)
 

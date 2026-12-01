@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 done) | #129 … #142 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #147 done) | #129 … #142, #147 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,50 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-02 · The bots are measured on every core, the same numbers for
+  the same seeds (#147).** Investigation: `docs/bot-evaluation.md`; spec:
+  `docs/specs/2026-12-01-fast-bot-evaluation.md`. The owner chose: the
+  cheaper estimator in this issue, one random stream per seat in the arena
+  as its own issue next, 20,000-match runs local only, runs back to back.
+  - **Cheaper estimator, same decisions**: `Knowledge` deals card indices
+    and values hands from tables built from `HandValue`, drawing the same
+    random numbers in the same order. 6–8× faster per core. Old and new
+    played the same 20,000 matches per personality (to 40, 8 reyes, señas;
+    4.3–4.8 million logged events each) identically, hand by hand;
+    `test/bots/decisions_pin_test.dart` pins the moves of 36 matches over
+    every personality and rule set, recorded from `master` before the change.
+  - **Every core**: `lib/bots/evaluation.dart` runs seed ranges on isolates
+    and merges them in order, so a result doesn't depend on the workers
+    (`test/bots/evaluation_test.dart`, `results_pin_test.dart`).
+  - **One runner**: `tool/eval.dart` (`just arena`, `mirror`, `refit`,
+    `drift`, `bot-issue`): every core, keeps the Mac awake, progress with
+    time left and a warning when the fanless M4 throttles, one run at a time
+    across worktrees, Markdown for the PR, a cache of every chunk in
+    `.git/eval/` keyed by the code of each bot and of what measures it, and
+    the previous `StrategicBot` from a git ref (`ref@master`). The strict
+    tests and the simulation use every core too.
+  - **Measured on the M4, before → after**, 20,000 matches each:
+
+    | Run | Before | After |
+    |---|---|---|
+    | Arena, `StrategicBot` vs `HeuristicBot` | 19 min 17 s (`tool/arena.dart`) | 39 s (`just arena`); 64 s through `tool/arena.dart` |
+    | Strict drift check, 40 and 30 | 71 min 12 s (`flutter test`) | 1 min 59 s (`just drift`) |
+    | Simulation | 1 min 58 s | 37 s (`just simulate`) |
+    | Refit to 40 | ~9 min (`tool/match_chance.dart`) | 1 min 23 s |
+    | `just bot-issue` (10 runs, 200,000 matches) | ~4 h, one run at a time | 29 min 50 s against `master`'s slow bot; ~10 min once the bot before is fast too, and ~7 min with its runs cached; 3 s all cached |
+
+    Same results: the arena gives 64.9 % (64.3–65.6) before and after, the
+    drift check fails at the same deciles (0 and 9, both targets, as in
+    `master`), and the new bot against `master`'s wins exactly 50.0 % on
+    the same deals.
+  - **Follow-ups** (they change numbers or decisions): one random stream per
+    seat in the arena (1/16 of the matches for «new vs previous»), an
+    interval from the duplicate pairs, a partial shuffle and direct dealing
+    of hands that agree (~2.5–3× more), stopping a read once it is clear.
+    `HeuristicBot` with boldness above 0.5 (La Temeraria, El Farolero) can
+    raise forever against itself: it has no limit on envites (#75 gave
+    `StrategicBot` one).
 
 - **2026-12-01 · An órdago is answered on the chance of winning the match
   (#131).** Answering an órdago, a bot compared its read of the lance with

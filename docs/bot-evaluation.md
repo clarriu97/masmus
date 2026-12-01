@@ -373,3 +373,24 @@ remaining saving, left to its own issue.
 | More workers than cores | 12 workers = 10 workers |
 | Sequential stopping of the arena | Typical M6 changes are near 50 %: it wouldn't stop early |
 | Running the 20,000-match runs in CI | 5–10× slower on 4 cores, and needed before the PR anyway |
+
+## After: measured with the implementation (#147)
+
+On the same M4, 20,000 matches each, one run at a time:
+
+| Run | Before | After |
+|---|---|---|
+| Arena, `StrategicBot` vs `HeuristicBot` | 1,157 s (`tool/arena.dart`, one core) | 39 s (`just arena`, AOT); 64 s (`tool/arena.dart`, JIT, every core) |
+| Strict drift check, 40 and 30 | 4,272 s (`flutter test`, one isolate) | 119 s (`just drift`) |
+| Simulation | 118 s | 37 s (`just simulate`) |
+| Refit to 40 | ~540 s (isolates, today's estimator) | 83 s |
+| Mirror matches of `master`'s bot / of the new one | 535 s / — | — / 82 s |
+| `just bot-issue` | ~4 h (sum of the runs, one at a time) | 1,790 s against `master`'s slow bot (its runs take 23 of the 30 min); ~10 min once both bots are fast; 3 s fully cached |
+
+The old and the new `StrategicBot` played 20,000 matches per personality
+(seeds 0–19,999, to 40) identically, every hand's cards, discards and log
+hashed per chunk of 20: 1,000 of 1,000 chunks equal for each of the four.
+With 10 workers the old bot took 405–588 s per personality, the new one
+70–93 s (5.8–6.3×). The arena gives the same 64.9 % (64.3–65.6) before and
+after; the new bot against `master`'s wins exactly 50.0 %, as identical
+bots must on duplicate deals.

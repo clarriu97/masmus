@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # Evaluate the bots as fast as the hardware allows (#147)
 

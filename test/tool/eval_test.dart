@@ -262,6 +262,7 @@ import 'estimate.dart';
         '200',
       ], state);
       expect(out, contains('### Drift of matchChance to 40'));
+      expect(out, contains('### Drift of matchChance to 30'));
       expect(code, out.contains('**Passes**') ? 0 : 1);
     });
 

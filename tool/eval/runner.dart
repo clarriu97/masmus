@@ -23,7 +23,8 @@ Runs:
   arena A B          duplicate matches of A against B (--pairs, 10000)
   mirror BOT         BOT in four seats: hands, ends, órdagos by lead band
   refit [BOT]        refit of matchChance's a and m (--matches, 20000)
-  drift [BOT]        the strict drift check of match_chance_fit_test.dart
+  drift [BOT]        the strict drift check of match_chance_fit_test.dart,
+                     to 40 and 30 unless --target says
   issue              everything a bot issue measures, against --ref
 
 Bots: strategic[:personality], heuristic[:personality], random, or
@@ -369,16 +370,20 @@ Map<String, Object?> _merged(
       ),
     ],
     'refit' || 'drift' when bots.length <= 1 => [
-      _Run(
-        kind,
-        kind == 'refit'
-            ? 'The chance of winning a juego to $target'
-            : 'Drift of matchChance to $target',
-        bots.isEmpty ? [strategic] : bots,
-        number('matches', 20000),
-        number('seed', kind == 'refit' ? 1 : 100001),
-        target,
-      ),
+      for (final each
+          in kind == 'drift' && !options.containsKey('target')
+              ? const [40, 30]
+              : [target])
+        _Run(
+          kind,
+          kind == 'refit'
+              ? 'The chance of winning a juego to $each'
+              : 'Drift of matchChance to $each',
+          bots.isEmpty ? [strategic] : bots,
+          number('matches', 20000),
+          number('seed', kind == 'refit' ? 1 : 100001),
+          each,
+        ),
     ],
     'issue' when bots.isEmpty => _issue(
       strategic,

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:masmus/bots/bot.dart';
+import 'package:masmus/bots/evaluation.dart';
 import 'package:masmus/bots/random_bot.dart';
 import 'package:masmus/game/cards.dart';
 import 'package:masmus/game/hand_state.dart';
@@ -17,8 +18,8 @@ import 'package:masmus/game/rules.dart';
 /// seed it prints here so it keeps running forever.
 const _regressions = <int>[];
 
-/// More matches locally: `SIMULATION_MATCHES=20000 flutter test
-/// test/game/simulation_test.dart`.
+/// More matches locally, on every core: `SIMULATION_MATCHES=20000 flutter
+/// test test/game/simulation_test.dart`, or `just simulate`.
 final _matches =
     int.tryParse(Platform.environment['SIMULATION_MATCHES'] ?? '') ?? 500;
 
@@ -235,25 +236,43 @@ void _checkState({
   }
 }
 
+/// [_simulate] for seeds [from] to [to].
+({Set<String> outcomes, Set<MatchEnd> ends}) _simulateAll(int from, int to) {
+  final outcomes = <String>{};
+  final ends = <MatchEnd>{};
+  for (var seed = from; seed < to; seed++) {
+    final seen = _simulate(seed);
+    outcomes.addAll(seen.outcomes);
+    ends.add(seen.end);
+  }
+  return (outcomes: outcomes, ends: ends);
+}
+
 void main() {
-  test('random bots play $_matches matches without breaking an invariant', () {
-    final outcomes = <String>{};
-    final ends = <MatchEnd>{};
-    for (var seed = 0; seed < _matches; seed++) {
-      final seen = _simulate(seed);
-      outcomes.addAll(seen.outcomes);
-      ends.add(seen.end);
-    }
-    expect(outcomes, {
-      'notPlayed',
-      'sinDisputa',
-      'enPaso',
-      'querido',
-      'noQuerido',
-      'ordagoQuerido',
-    });
-    expect(ends, MatchEnd.values.toSet());
-  });
+  test(
+    'random bots play $_matches matches without breaking an invariant',
+    () async {
+      final outcomes = <String>{};
+      final ends = <MatchEnd>{};
+      for (final chunk in await inChunks(
+        count: _matches,
+        chunk: 50,
+        run: _simulateAll,
+      )) {
+        outcomes.addAll(chunk.outcomes);
+        ends.addAll(chunk.ends);
+      }
+      expect(outcomes, {
+        'notPlayed',
+        'sinDisputa',
+        'enPaso',
+        'querido',
+        'noQuerido',
+        'ordagoQuerido',
+      });
+      expect(ends, MatchEnd.values.toSet());
+    },
+  );
 
   for (final seed in _regressions) {
     test('regression: seed $seed', () => _simulate(seed));

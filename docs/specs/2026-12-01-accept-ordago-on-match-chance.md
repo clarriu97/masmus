@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # Accept an órdago on the real chance of winning the match (#131)
 
@@ -217,20 +217,22 @@ None blocking; the simplest option was taken in each case.
   envite became an órdago over a raise (accepted 2 at 36–36 accepts, at
   36–35 decides on the comparison). Test 5 was dropped: no hand made the
   partner margin deterministic across seeds; the margin is unchanged code.
-- **Measured** (20,000 duplicate matches each, 95 % Wilson):
-  - new against the baseline: 50.0 % (49.3–50.7) to 40, 50.1 %
-    (49.4–50.8) to 30;
-  - against `HeuristicBot`: 63.8 % (63.2–64.5), the same as the baseline
-    on the same deals (`HeuristicBot` never throws an órdago);
+- **`_continuing`** is gone: #132 stopped `_open` from using it, and this
+  change removed its last use.
+- **Measured** (20,000 duplicate matches each, 95 % Wilson), rebased on
+  #132 and with `matchChance` refitted:
+  - new against the bot in `master`: 50.1 % (49.4–50.8) to 40;
+  - before #132: 50.0 % (49.3–50.7) to 40, 50.1 % (49.4–50.8) to 30, and
+    63.8 % (63.2–64.5) against `HeuristicBot`, the same as the baseline
+    (`HeuristicBot` never throws an órdago); not remeasured after the
+    rebase;
   - acceptance by lead band: in `docs/ROADMAP.md`, as expected except
-    "unchanged with both below 30", which rose from 1.9 % to 3.2 %;
-  - **hands per match go down**, 7.96 against 8.02 in mirror matches
-    (−0.053 ± 0.006 paired by seed), against the criterion "not lower":
+    "unchanged with both below 30", which rose from 1.9 % to 2.6 %;
+  - **hands per match go down**, 8.12 against 8.14 in mirror matches
+    (−0.019 ± 0.006 paired by seed), against the criterion "not lower":
     more accepted órdagos end more matches. Left to the owner.
   - Matches lost by refusing an órdago: none by construction when the
     refusal hands the match; not measured otherwise.
-
-- **Drift check** (`MATCH_CHANCE_MATCHES=20000`, seed 100001): 30 passes;
-  40 fails at decile 1 (21,785 deals): observed 0.140 against 0.152
-  predicted, off by 0.0112 with a tolerance of 0.0103. Refit pending,
-  once #132's refit is in `master`, with both changes.
+- **Refit and drift**: `a` moved beyond its interval at both targets, so
+  the constants were refitted (numbers in `docs/ROADMAP.md`). The strict
+  drift test fails at deciles 0 and 9, as in `master`; deciles 1–8 fit.

@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #132 done) | #129 … #142 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 done) | #129 … #142 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -63,32 +63,40 @@ or right after; business model; languages at launch; license.
   `matchChance` (#130) of the score after refusing, with the next hand's
   mano, which is the other pair's. A refusal that hands the rivals the
   match is never said, as #129 does for envites. The partner margin (0.1)
-  stays; boldness doesn't enter, as before. `_continuing` stays for
-  `_open` (#132, #133). Spec:
+  stays; boldness doesn't enter, as before. `_continuing`, unused once #132
+  stopped `_open` from using it, is gone. Spec:
   `docs/specs/2026-12-01-accept-ordago-on-match-chance.md`.
-  - **Measured** over 20,000 duplicate matches on the same deals: 50.0 %
-    (49.3–50.7) against the bot before at 40, 50.1 % (49.4–50.8) at 30. A
-    style change that doesn't lose, as the owner accepted.
-  - **Against `HeuristicBot`**: 63.8 % (63.2–64.5), the same matches as the
-    bot before: `HeuristicBot` never throws an órdago, so the change never
-    plays against it.
+  - **Measured** against the bot in `master` with #132 (20,000 duplicate
+    matches to 40 on the same deals): 50.1 % (49.4–50.8). A style change
+    that doesn't lose, as the owner accepted. Before #132, 50.0 %
+    (49.3–50.7) at 40 and 50.1 % (49.4–50.8) at 30.
   - **Acceptance of órdagos** in mirror matches to 40 (20,000 each, same
     seeds), with some pair at 30 or more, by lead:
 
     | Lead | Before | Now |
     |---|---|---|
-    | ≤ −15 | 72.3 % (71.0–73.5) | 74.4 % (73.1–75.6) |
-    | −14…−5 | 39.5 % (38.6–40.4) | 55.4 % (54.4–56.4) |
-    | −4…4 | 17.7 % (17.0–18.3) | 22.2 % (21.5–23.0) |
-    | 5…14 | 7.0 % (6.6–7.4) | 4.7 % (4.4–5.1) |
-    | ≥ 15 | 1.6 % (1.4–1.8) | 1.6 % (1.4–1.8) |
-    | both below 30 | 1.9 % (1.7–2.1) | 3.2 % (2.9–3.5) |
+    | ≤ −15 | 70.9 % (68.5–73.2) | 72.8 % (70.0–75.5) |
+    | −14…−5 | 38.0 % (37.0–39.0) | 56.5 % (55.4–57.6) |
+    | −4…4 | 17.6 % (16.9–18.3) | 22.8 % (22.0–23.5) |
+    | 5…14 | 7.0 % (6.5–7.4) | 4.0 % (3.7–4.4) |
+    | ≥ 15 | 1.5 % (1.3–1.7) | 1.1 % (1.0–1.2) |
+    | both below 30 | 1.9 % (1.7–2.1) | 2.6 % (2.3–2.8) |
 
     The trailing pair accepts far more near the end and the leader less.
-  - **Hands per match** go down a little: 7.96 against 8.02 in mirror
-    matches, −0.053 (±0.006) paired by seed. More accepted órdagos end
-    more matches; it is what the issue asks for, and #132 (the leader
-    stops staking the match) works the other way.
+  - **Hands per match** go down a little: 8.12 against 8.14 in mirror
+    matches, −0.019 (±0.006) paired by seed (−0.053 before #132). More
+    accepted órdagos end more matches.
+  - **`matchChance` refitted** with #131 and #132 in, 20,000 matches per
+    target (seeds 1–20,000): 40, a 0.840 (0.833–0.847), m 0.129
+    (0.080–0.177); 30, a 0.838 (0.829–0.846), m 0.143 (0.093–0.193). `a`
+    had moved beyond its interval. On the drift test's seeds the fit lands
+    at a 0.858 (40) and 0.861 (30), outside those intervals: deals of one
+    match are correlated, so the intervals are optimistic. The strict
+    drift test fails at the tails as in `master`: at 40, decile 0 predicts
+    0.061 and 0.048 happens (0.064 and 0.049 in `master`) and decile 9
+    0.939 against 0.952 (0.936 and 0.951); at 30, decile 0 0.066 against
+    0.050 (0.067 and 0.053) and decile 9 0.934 against 0.950 (0.933 and
+    0.947). Deciles 1–8 fit within 0.008.
 
 - **2026-12-01 · The leader keeps off the órdago (#132).** The pair close
   to winning no longer stakes the match on one lance it is not surer of

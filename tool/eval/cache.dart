@@ -51,9 +51,12 @@ int fnv64(String text) {
   return hash;
 }
 
-/// The cache key of one chunk: a canonical JSON of what decides it.
+/// The cache key of one chunk: a canonical JSON of what decides it, the
+/// code that plays and tallies the matches ([measuring]) and each bot's own
+/// code included.
 String chunkKey({
   required String run,
+  required String measuring,
   required List<({String bot, String code})> bots,
   required Map<String, Object?> rules,
   required int from,
@@ -61,6 +64,7 @@ String chunkKey({
 }) => jsonEncode({
   'schema': cacheSchema,
   'run': run,
+  'measuring': measuring,
   'bots': [
     for (final (:bot, :code) in bots) {'bot': bot, 'code': code},
   ],
@@ -68,53 +72,90 @@ String chunkKey({
   'seeds': [from, to],
 });
 
-/// The folders whose code decides what a bot does and how a match goes.
-const codeFolders = ['lib/bots', 'lib/game'];
+/// What plays and tallies a match, apart from the bots: the engine, the
+/// bots' interface, and the arena, mirror and score tallies.
+const measuringFiles = [
+  'lib/game',
+  'lib/bots/bot.dart',
+  'lib/bots/arena.dart',
+  'lib/bots/mirror.dart',
+  'lib/bots/match_chance_fit.dart',
+];
 
-/// Identifies the code of [codeFolders] in the working tree under [root]:
-/// git's hash of a listing of each file's path and blob hash, as [codeAt]
-/// computes it for a commit, so both agree whenever the files do.
-String workingCode(String root) {
-  final files = [
-    for (final folder in codeFolders)
-      for (final entity in Directory('$root/$folder').listSync(recursive: true))
-        if (entity is File) entity.path.substring(root.length + 1),
-  ]..sort();
-  final blobs = _git(root, ['hash-object', '--', ...files]).split('\n');
-  return _listingHash(root, {
-    for (final (i, file) in files.indexed) file: blobs[i],
-  });
-}
+/// The code of the working tree under [root] ([sha] null) or of commit
+/// [sha]: its Dart files and their git blob hashes.
+final class CodeSource {
+  CodeSource(this.root, [this.sha]);
 
-/// [workingCode] of commit [sha].
-String codeAt(String root, String sha) {
-  final listing = <String, String>{};
-  for (final line in _git(root, [
-    'ls-tree',
-    '-r',
-    sha,
-    '--',
-    ...codeFolders,
-  ]).split('\n')) {
-    if (line.isEmpty) {
-      continue;
+  final String root;
+  final String? sha;
+
+  /// The Dart files [path] stands for: itself, or every one under it.
+  List<String> files(String path) {
+    if (sha != null) {
+      return _git(root, [
+        'ls-tree',
+        '-r',
+        '--name-only',
+        sha!,
+        '--',
+        path,
+      ]).split('\n').where((file) => file.endsWith('.dart')).toList();
     }
-    final [meta, path] = line.split('\t');
-    listing[path] = meta.split(' ')[2];
+    if (File('$root/$path').existsSync()) {
+      return [path];
+    }
+    final folder = Directory('$root/$path');
+    if (!folder.existsSync()) {
+      return const [];
+    }
+    return [
+      for (final entity in folder.listSync(recursive: true))
+        if (entity is File && entity.path.endsWith('.dart'))
+          entity.path.substring(root.length + 1),
+    ];
   }
-  return _listingHash(root, listing);
-}
 
-String _listingHash(String root, Map<String, String> blobs) {
-  final paths = blobs.keys.toList()..sort();
-  final listing = File('${Directory.systemTemp.path}/eval-listing-$pid')
-    ..writeAsStringSync(
-      [for (final path in paths) '$path ${blobs[path]}\n'].join(),
-    );
-  try {
-    return _git(root, ['hash-object', listing.path]);
-  } finally {
-    listing.deleteSync();
+  String read(String path) => sha == null
+      ? File('$root/$path').readAsStringSync()
+      : _git(root, ['show', '$sha:$path']);
+
+  /// Git's hash of a listing of [paths]' files and their blob hashes: the
+  /// same for the working tree and a commit whenever the files agree.
+  String hash(Iterable<String> paths) {
+    final files = {for (final path in paths) ...this.files(path)}.toList()
+      ..sort();
+    final blobs = sha == null
+        ? _git(root, ['hash-object', '--', ...files]).split('\n')
+        : [
+            for (final file in files) _git(root, ['rev-parse', '$sha:$file']),
+          ];
+    final listing = File('${Directory.systemTemp.path}/eval-listing-$pid')
+      ..writeAsStringSync(
+        [for (final (i, file) in files.indexed) '$file ${blobs[i]}\n'].join(),
+      );
+    try {
+      return _git(root, ['hash-object', listing.path]);
+    } finally {
+      listing.deleteSync();
+    }
+  }
+
+  /// [entry] and every file of `lib/bots/` it imports, directly or not.
+  Set<String> botFiles(String entry) {
+    final found = <String>{};
+    final pending = [entry];
+    final import = RegExp(r"""^import '([a-z_]+\.dart)'""", multiLine: true);
+    while (pending.isNotEmpty) {
+      final file = pending.removeLast();
+      if (!found.add(file)) {
+        continue;
+      }
+      for (final match in import.allMatches(read(file))) {
+        pending.add('lib/bots/${match.group(1)}');
+      }
+    }
+    return found;
   }
 }
 
@@ -126,26 +167,35 @@ String _git(String root, List<String> arguments) {
   return (result.stdout as String).trim();
 }
 
-/// Lets one run at a time use the computer: runs measured side by side
-/// split the same throughput and heat each other.
-final class RunLock {
-  RunLock(this.file);
+/// Where the cache and the lock live unless told: beside the repository's
+/// git folder, shared by every worktree, so one run at a time uses the
+/// computer and an issue reads back what the one before measured.
+String defaultState(String root) =>
+    '${_git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])}/eval';
 
-  final File file;
+/// Lets one run at a time use the computer: runs measured side by side
+/// split the same throughput and heat each other. The lock is a symbolic
+/// link whose target names its holder, created in one step.
+final class RunLock {
+  RunLock(this.path);
+
+  final String path;
 
   /// Takes the lock, waiting while a live process holds it. [say] hears who
   /// it waits for.
   Future<void> take(String what, void Function(String) say) async {
-    file.parent.createSync(recursive: true);
+    Directory(path).parent.createSync(recursive: true);
     var told = false;
     while (true) {
       try {
-        file.createSync(exclusive: true);
-        file.writeAsStringSync('$pid $what');
+        Link(path).createSync('$pid $what');
         return;
       } on FileSystemException {
         final holder = _holder();
-        if (holder == null || !_alive(holder.$1)) {
+        if (holder == null) {
+          continue;
+        }
+        if (!_alive(holder.$1)) {
           _removeStale();
           continue;
         }
@@ -162,16 +212,16 @@ final class RunLock {
 
   void release() {
     if (_holder()?.$1 == pid) {
-      file.deleteSync();
+      Link(path).deleteSync();
     }
   }
 
   (int, String)? _holder() {
     try {
-      final text = file.readAsStringSync();
+      final text = Link(path).targetSync();
       final space = text.indexOf(' ');
       final holder = int.tryParse(space < 0 ? text : text.substring(0, space));
-      return holder == null ? null : (holder, text.substring(space + 1));
+      return holder == null ? (0, text) : (holder, text.substring(space + 1));
     } on FileSystemException {
       return null;
     }
@@ -179,12 +229,12 @@ final class RunLock {
 
   void _removeStale() {
     try {
-      file.deleteSync();
+      Link(path).deleteSync();
     } on FileSystemException {
       return;
     }
   }
 
   static bool _alive(int process) =>
-      Process.runSync('kill', ['-0', '$process']).exitCode == 0;
+      process > 0 && Process.runSync('ps', ['-p', '$process']).exitCode == 0;
 }

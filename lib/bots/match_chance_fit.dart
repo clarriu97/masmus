@@ -221,12 +221,13 @@ typedef DriftFailure = ({CalibrationBin bin, double tolerance});
 List<DriftFailure> driftFailures(ScoreTable table, {required int target}) => [
   for (final bin in calibration(table, target: target))
     if (bin.deals >= 50)
-      if (_tolerance(bin) case final tolerance
+      if (driftTolerance(bin) case final tolerance
           when (bin.observed - bin.predicted).abs() > tolerance)
         (bin: bin, tolerance: tolerance),
 ];
 
-double _tolerance(CalibrationBin bin) {
+/// How far [bin] may drift by chance alone.
+double driftTolerance(CalibrationBin bin) {
   final p = bin.predicted;
   return 3 * sqrt(2 * p * (1 - p) / bin.deals);
 }

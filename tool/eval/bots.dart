@@ -53,8 +53,16 @@ final class BotSpec {
   /// How reports and cache keys name it, with [sha] for a ref bot.
   String name([String? sha]) => switch (kind) {
     'random' => 'random',
-    'ref' => 'ref@${sha?.substring(0, 10) ?? ref}:$personality',
+    'ref' => 'ref@${_short(sha ?? ref!)}:$personality',
     _ => '$kind:$personality',
+  };
+
+  /// The file that defines it: its code, and what that imports, decide
+  /// what it does.
+  String get entry => switch (kind) {
+    'random' => 'lib/bots/random_bot.dart',
+    'heuristic' => 'lib/bots/heuristic_bot.dart',
+    _ => 'lib/bots/strategic_bot.dart',
   };
 
   /// How cache keys name it: a ref bot is a `StrategicBot` like any other,
@@ -79,4 +87,7 @@ final class BotSpec {
         return (random) => bot(personality, random);
     }
   }
+
+  static String _short(String ref) =>
+      RegExp(r'^[0-9a-f]{40}$').hasMatch(ref) ? ref.substring(0, 10) : ref;
 }

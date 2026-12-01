@@ -99,20 +99,30 @@ Future<int> runEval(
       }
     }
   }
-  final folder =
-      state ?? Directory(options['state'] ?? '$home/.dart_tool/eval');
+  final folder = state ?? Directory(options['state'] ?? defaultState(home));
   final missing = shas.values.where((sha) => !refBots.containsKey(sha));
   if (missing.isNotEmpty) {
     return _runWithRefs(
       home,
       missing.toSet(),
-      [...args, '--state', folder.path],
+      [for (final arg in args) _pinRef(arg, shas), '--state', folder.path],
       output,
       tell,
     );
   }
 
-  final lock = RunLock(File('${folder.path}/lock'));
+  final working = CodeSource(home);
+  final measuring = working.hash(measuringFiles);
+  final codes = <String, String>{};
+  String codeOf(BotSpec spec) => codes.putIfAbsent(spec.name(), () {
+    final source = spec.isRef ? CodeSource(home, shas[spec.ref]) : working;
+    return source.hash(source.botFiles(spec.entry));
+  });
+  for (final spec in [for (final run in runs) ...run.bots]) {
+    codeOf(spec);
+  }
+
+  final lock = RunLock('${folder.path}/lock');
   await lock.take(args.join(' '), tell);
   try {
     final awake = await keepAwake();
@@ -121,17 +131,10 @@ Future<int> runEval(
     }
     final machine = Machine.detect();
     final count =
-        workers ??
-        int.tryParse(options['workers'] ?? '') ??
-        machine.defaultWorkers;
+        workers ?? int.parse(options['workers'] ?? '${machine.defaultWorkers}');
     final cache = options.containsKey('no-cache')
         ? null
         : ResultCache(Directory('${folder.path}/cache'));
-    final working = workingCode(home);
-    final codes = {
-      for (final MapEntry(key: ref, value: sha) in shas.entries)
-        ref: codeAt(home, sha),
-    };
     final clock = Stopwatch()..start();
     final records = <Map<String, Object?>>[];
     var exit = 0;
@@ -142,13 +145,14 @@ Future<int> runEval(
             spec: spec,
             name: spec.name(shas[spec.ref]),
             cacheName: spec.cacheName,
-            code: spec.isRef ? codes[spec.ref]! : working,
+            code: codeOf(spec),
           ),
       ];
       final rules = Rules(target: run.target);
       final ranges = chunksOf(run.count, size: run.chunk);
       String key((int, int) range) => chunkKey(
         run: run.tallies,
+        measuring: measuring,
         bots: [for (final bot in bots) (bot: bot.cacheName, code: bot.code)],
         rules: rules.toJson(),
         from: run.seed + range.$1,
@@ -163,9 +167,14 @@ Future<int> runEval(
           if (result == null) i,
       ];
       final cached = ranges.length - missingChunks.length;
+      final already = [
+        for (final (i, range) in ranges.indexed)
+          if (results[i] != null) range.$2 - range.$1,
+      ].fold(0, (sum, n) => sum + n);
       final progress = Progress(run.title, run.count, write: tell);
-      final played = await inParallel(
-        [for (final i in missingChunks) ranges[i]],
+      final todo = [for (final i in missingChunks) ranges[i]];
+      await inParallel(
+        todo,
         _chunk(
           run.tallies,
           [
@@ -176,12 +185,13 @@ Future<int> runEval(
           rules,
         ),
         workers: count,
-        onProgress: progress.update,
+        onProgress: (done) => progress.update(already + done),
+        onResult: (j, result) {
+          final i = missingChunks[j];
+          results[i] = result;
+          cache?.write(key(ranges[i]), result);
+        },
       );
-      for (final (j, i) in missingChunks.indexed) {
-        results[i] = played[j];
-        cache?.write(key(ranges[i]), played[j]);
-      }
       final (report, failed) = _report(run, results.cast(), bots);
       if (failed) {
         exit = 1;
@@ -338,6 +348,7 @@ Map<String, Object?> _merged(
     return value;
   }
 
+  number('workers', 1);
   final target = number('target', 40);
   if (target != 40 && target != 30) {
     throw const FormatException('--target is 40 or 30');
@@ -346,6 +357,15 @@ Map<String, Object?> _merged(
     throw const FormatException('Which run?');
   }
   final [kind, ...names] = positional;
+  if (options.containsKey('pairs') && kind != 'arena') {
+    throw FormatException('--pairs is for an arena; $kind takes --matches');
+  }
+  if (options.containsKey('matches') && kind == 'arena') {
+    throw const FormatException('An arena takes --pairs');
+  }
+  if (options.containsKey('ref') && kind != 'issue') {
+    throw FormatException('--ref is for issue; name the bot ref@REF in $kind');
+  }
   final bots = names.map(BotSpec.parse).toList();
   final strategic = BotSpec.parse('strategic');
   final runs = switch (kind) {
@@ -388,7 +408,7 @@ Map<String, Object?> _merged(
     'issue' when bots.isEmpty => _issue(
       strategic,
       BotSpec.parse('ref@${options['ref'] ?? 'master'}'),
-      number('matches', 20000),
+      number('matches', 20000) ~/ 2 * 2,
     ),
     _ => throw FormatException('Not a run: ${positional.join(' ')}'),
   };
@@ -434,6 +454,21 @@ List<_Run> _issue(BotSpec bot, BotSpec ref, int matches) {
         target,
       ),
   ];
+}
+
+/// [arg] with the commit [shas] resolved it to in place of a ref, so the
+/// process that plays plays the very commit this one resolved.
+String _pinRef(String arg, Map<String, String> shas) {
+  for (final MapEntry(key: ref, value: sha) in shas.entries) {
+    if (arg == ref) {
+      return sha;
+    }
+    if (arg.startsWith('ref@$ref') &&
+        (arg.length == 4 + ref.length || arg[4 + ref.length] == ':')) {
+      return 'ref@$sha${arg.substring(4 + ref.length)}';
+    }
+  }
+  return arg;
 }
 
 /// Writes and compiles an entry point with the bots of [shas] and runs the

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:masmus/bots/arena.dart';
 import 'package:masmus/bots/match_chance.dart';
 import 'package:masmus/bots/match_chance_fit.dart';
@@ -119,14 +117,9 @@ ${failing.isEmpty ? '**Passes**' : '**Fails** at decile${failing.length > 1 ? 's
 
 | Decile | Deals | Predicted | Observed | Tolerance | |
 |---|---|---|---|---|---|
-${[for (final bin in bins) '| ${bin.decile} | ${bin.deals} | ${_three(bin.predicted)} | ${_three(bin.observed)} | ${bin.deals < 50 ? '—' : '± ${_three(3 * _sd(bin))}'} | ${bin.deals < 50
+${[for (final bin in bins) '| ${bin.decile} | ${bin.deals} | ${_three(bin.predicted)} | ${_three(bin.observed)} | ${bin.deals < 50 ? '—' : '± ${_three(driftTolerance(bin))}'} | ${bin.deals < 50
         ? 'not judged'
         : failing.contains(bin.decile)
         ? '✗'
         : '✓'} |'].join('\n')}''';
-}
-
-double _sd(CalibrationBin bin) {
-  final p = bin.predicted;
-  return sqrt(2 * p * (1 - p) / bin.deals);
 }

@@ -91,6 +91,25 @@ void main() {
       expect(seen, [2, 4]);
     });
 
+    test('each result is handed over as it comes, by its range', () async {
+      final seen = <int, int>{};
+      await inChunks(
+        count: 9,
+        chunk: 3,
+        workers: 2,
+        run: (from, to) => from * 10,
+        onResult: (index, result) => seen[index] = result,
+      );
+      expect(seen, {0: 0, 1: 30, 2: 60});
+    });
+
+    test('needs a worker at least', () {
+      expect(
+        () => inChunks(count: 3, workers: 0, run: (from, to) => from),
+        throwsArgumentError,
+      );
+    });
+
     test('nothing to run gives nothing', () async {
       expect(await inChunks(count: 0, run: (from, to) => from), isEmpty);
     });

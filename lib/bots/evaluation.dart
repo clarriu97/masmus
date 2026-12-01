@@ -12,14 +12,19 @@ List<(int, int)> chunksOf(int count, {int size = 10}) => [
 /// time (by default one per processor), and returns the results in the
 /// order of [ranges]: whatever merges them gets the same answer for any
 /// number of workers. A queue hands the next range to whichever worker is
-/// free, so slow cores don't hold the end of the run. [onProgress] gets the
-/// items done so far.
+/// free, so slow cores don't hold the end of the run. [onResult] gets each
+/// range's result as it comes, by its index; [onProgress] the items done so
+/// far.
 Future<List<R>> inParallel<R>(
   List<(int, int)> ranges,
   R Function(int from, int to) run, {
   int? workers,
+  void Function(int index, R result)? onResult,
   void Function(int done)? onProgress,
 }) async {
+  if (workers != null && workers < 1) {
+    throw ArgumentError.value(workers, 'workers', 'at least one');
+  }
   final results = List<R?>.filled(ranges.length, null);
   var next = 0;
   var done = 0;
@@ -27,7 +32,9 @@ Future<List<R>> inParallel<R>(
     while (next < ranges.length) {
       final index = next++;
       final (from, to) = ranges[index];
-      results[index] = await _inIsolate(run, from, to);
+      final result = await _inIsolate(run, from, to);
+      results[index] = result;
+      onResult?.call(index, result);
       done += to - from;
       onProgress?.call(done);
     }
@@ -44,11 +51,13 @@ Future<List<R>> inChunks<R>({
   required R Function(int from, int to) run,
   int? workers,
   int chunk = 10,
+  void Function(int index, R result)? onResult,
   void Function(int done)? onProgress,
 }) => inParallel(
   chunksOf(count, size: chunk),
   run,
   workers: workers,
+  onResult: onResult,
   onProgress: onProgress,
 );
 

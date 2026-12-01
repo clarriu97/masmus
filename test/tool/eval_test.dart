@@ -45,7 +45,11 @@ void main() {
       expect(spec.isRef, isTrue);
       expect(spec.ref, 'origin/master');
       expect(spec.personality, 'prudente');
-      expect(spec.name('0123456789abcdef'), 'ref@0123456789:prudente');
+      expect(
+        spec.name('0123456789abcdef0123456789abcdef01234567'),
+        'ref@0123456789:prudente',
+      );
+      expect(spec.name(), 'ref@origin/master:prudente');
       expect(spec.cacheName, 'strategic:prudente');
     });
 
@@ -64,6 +68,7 @@ void main() {
       int from = 0,
     }) => chunkKey(
       run: run,
+      measuring: 'm',
       bots: [(bot: 'strategic:calculador', code: code)],
       rules: {'target': target},
       from: from,
@@ -79,7 +84,37 @@ void main() {
       expect(key(), base);
     });
 
-    test('identify the working tree\'s code as git does a commit\'s', () {
+    test('change with the code that plays and tallies the matches', () {
+      String keyWith(String measuring) => chunkKey(
+        run: 'mirror',
+        measuring: measuring,
+        bots: const [],
+        rules: const {},
+        from: 0,
+        to: 1,
+      );
+      expect(keyWith('a'), isNot(keyWith('b')));
+    });
+  });
+
+  group('code', () {
+    final working = CodeSource(_root);
+
+    test('of a bot is its file and what it imports from lib/bots', () {
+      expect(working.botFiles('lib/bots/strategic_bot.dart'), {
+        'lib/bots/strategic_bot.dart',
+        'lib/bots/bot.dart',
+        'lib/bots/estimate.dart',
+        'lib/bots/heuristic_bot.dart',
+        'lib/bots/match_chance.dart',
+      });
+      expect(working.botFiles('lib/bots/random_bot.dart'), {
+        'lib/bots/random_bot.dart',
+        'lib/bots/bot.dart',
+      });
+    });
+
+    test('is hashed alike in the working tree and in a commit', () {
       final head =
           (Process.runSync('git', [
                     'rev-parse',
@@ -87,30 +122,32 @@ void main() {
                   ], workingDirectory: _root).stdout
                   as String)
               .trim();
-      final clean =
-          Process.runSync('git', [
-            'diff',
-            '--quiet',
-            'HEAD',
-            '--',
-            ...codeFolders,
-          ], workingDirectory: _root).exitCode ==
-          0;
-      final untracked =
-          (Process.runSync('git', [
-                    'ls-files',
-                    '--others',
-                    '--exclude-standard',
-                    '--',
-                    ...codeFolders,
-                  ], workingDirectory: _root).stdout
-                  as String)
-              .trim()
-              .isEmpty;
-      if (clean && untracked) {
-        expect(workingCode(_root), codeAt(_root, head));
+      final committed = CodeSource(_root, head);
+      for (final files in [
+        measuringFiles,
+        working.botFiles('lib/bots/heuristic_bot.dart').toList(),
+      ]) {
+        final clean =
+            Process.runSync('git', [
+              'diff',
+              '--quiet',
+              'HEAD',
+              '--',
+              ...files,
+            ], workingDirectory: _root).exitCode ==
+            0;
+        if (clean) {
+          expect(working.hash(files), committed.hash(files));
+        }
+        expect(working.hash(files), hasLength(40));
       }
-      expect(workingCode(_root), hasLength(40));
+    });
+
+    test('of different files hashes differently', () {
+      expect(
+        working.hash(['lib/bots/random_bot.dart']),
+        isNot(working.hash(['lib/bots/heuristic_bot.dart'])),
+      );
     });
   });
 
@@ -137,12 +174,18 @@ void main() {
     const source = '''
 import '../game/cards.dart';
 import 'bot.dart';
+import 'bot.dart' show Bot;
 import 'estimate.dart';
+import 'package:masmus/bots/match_chance.dart';
+import 'package:masmus/bots/bot.dart';
 ''';
     expect(rewriteImports(source), '''
 import 'package:masmus/game/cards.dart';
 import 'package:masmus/bots/bot.dart';
+import 'package:masmus/bots/bot.dart' show Bot;
 import 'estimate.dart';
+import 'match_chance.dart';
+import 'package:masmus/bots/bot.dart';
 ''');
   });
 
@@ -195,14 +238,27 @@ import 'estimate.dart';
 
   group('the lock', () {
     test('of a process that is gone is taken', () async {
-      final file = File('${state.path}/lock')..writeAsStringSync('999999 old');
-      final lock = RunLock(file);
+      final path = '${state.path}/lock';
+      Link(path).createSync('999999 old');
+      final lock = RunLock(path);
       final said = <String>[];
       await lock.take('new', said.add);
-      expect(file.readAsStringSync(), '$pid new');
+      expect(Link(path).targetSync(), '$pid new');
       expect(said, isEmpty);
       lock.release();
-      expect(file.existsSync(), isFalse);
+      expect(Link(path).existsSync(), isFalse);
+    });
+
+    test('of a live process is waited for', () async {
+      final path = '${state.path}/lock';
+      Link(path).createSync('$pid other run');
+      final said = <String>[];
+      final taking = RunLock(path).take('new', said.add);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(said.single, contains('other run'));
+      Link(path).deleteSync();
+      await taking;
+      expect(Link(path).targetSync(), '$pid new');
     });
   });
 
@@ -228,8 +284,16 @@ import 'estimate.dart';
       final args = ['arena', 'heuristic', 'random', '--pairs', '30'];
       final (_, first, _) = await _eval([...args, '--workers', '1'], state);
       final (_, again, _) = await _eval([...args, '--workers', '4'], state);
+      final (_, more, _) = await _eval([
+        'arena',
+        'heuristic',
+        'random',
+        '--pairs',
+        '60',
+      ], state);
       expect(first, isNot(contains('from the cache')));
       expect(again, contains('(100 % from the cache)'));
+      expect(more, contains('(50 % from the cache)'));
       String table(String report) =>
           report.split('\n').where((line) => line.startsWith('|')).join('\n');
       expect(table(again), table(first));
@@ -275,7 +339,7 @@ import 'estimate.dart';
         '2',
       ], state);
       expect(code, 0);
-      expect(out, contains('vs ref@HEAD:calculador'));
+      expect(out, matches(RegExp('vs ref@[0-9a-f]{10}:calculador')));
       expect(out, contains('4 matches'));
     }, timeout: const Timeout(Duration(minutes: 3)));
 
@@ -320,6 +384,10 @@ import 'estimate.dart';
         ['arena', 'strategic', 'heuristic', '--target', '35'],
         ['mirror', 'strategic', '--colour', 'red'],
         ['arena', 'strategic', 'ref@no-such-ref'],
+        ['arena', 'strategic', 'heuristic', '--workers', '0'],
+        ['arena', 'strategic', 'heuristic', '--matches', '10'],
+        ['mirror', 'strategic', '--pairs', '10'],
+        ['mirror', 'strategic', '--ref', 'master'],
       ]) {
         final (code, _, said) = await _eval(args, state);
         expect(code, 64, reason: '$args');

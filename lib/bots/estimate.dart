@@ -321,15 +321,13 @@ final class _HandTables {
     for (var card = 0; card < spanishDeck.length; card++) {
       _rank[card] = effectiveRank(spanishDeck[card], kings);
     }
-    final ranks = {..._rank}.toList();
+    final ranks = ({..._rank}.toList()..sort((x, y) => y - x));
     final rules = Rules(kings: kings);
-    for (final a in ranks) {
-      for (final b in ranks) {
-        for (final c in ranks) {
-          for (final d in ranks) {
-            final sorted = [a, b, c, d]..sort((x, y) => y - x);
-            final key = _key(sorted[0], sorted[1], sorted[2], sorted[3]);
-            _fill(key, sorted, rules);
+    for (final (i, a) in ranks.indexed) {
+      for (final (j, b) in ranks.indexed.skip(i)) {
+        for (final (k, c) in ranks.indexed.skip(j)) {
+          for (final d in ranks.skip(k)) {
+            _fill(_key(a, b, c, d), [a, b, c, d], rules);
           }
         }
       }

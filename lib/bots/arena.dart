@@ -24,6 +24,11 @@ final class Style {
   /// Envites and órdagos without the best hand at the table for that lance.
   var bluffs = 0;
 
+  /// Matches lost by a «no quiero» of this team that took the rivals to the
+  /// target, and how many of those refused an órdago.
+  var noQuieroLosses = 0;
+  var noQuieroLossesToOrdago = 0;
+
   double perHand(int count) => hands == 0 ? 0 : count / hands;
 
   double get acceptShare => answers == 0 ? 0 : quieros / answers;
@@ -43,6 +48,8 @@ final class ArenaResult {
   final Style b;
 
   double get winRateA => winsA / matches;
+
+  double get handsPerMatch => a.hands / matches;
 
   /// 95 % Wilson score interval of [winRateA].
   (double, double) get interval => wilson(winsA, matches);
@@ -87,6 +94,10 @@ ArenaResult playArena({
           for (final team in [0, 1]) {
             _record(team == aTeam ? styleA : styleB, match.hand, team);
           }
+          if (match.end == MatchEnd.noQuiero) {
+            final loser = 1 - match.winner!;
+            _recordNoQuieroLoss(loser == aTeam ? styleA : styleB, match.hand);
+          }
         },
       );
       if (winner == aTeam) {
@@ -118,6 +129,16 @@ int playMatch(
     }
     final seat = match.hand.turn!;
     match = match.play(seat, bots[seat].choose(SeatView.of(match, seat)));
+  }
+}
+
+void _recordNoQuieroLoss(Style style, HandState hand) {
+  style.noQuieroLosses++;
+  final refused = hand.log.lastWhere(
+    (event) => event is EnvidoSaid || event is OrdagoSaid,
+  );
+  if (refused is OrdagoSaid) {
+    style.noQuieroLossesToOrdago++;
   }
 }
 

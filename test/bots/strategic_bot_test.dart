@@ -419,6 +419,184 @@ void main() {
     });
   });
 
+  group('a «no quiero» that ends the match (#129)', () {
+    List<Move> choices(SeatView Function() view) => [
+      for (final personality in Personality.values)
+        for (final seed in _seeds)
+          StrategicBot(personality, Random(seed)).choose(view()),
+    ];
+    List<Move> everyone(MatchState match, int seat) =>
+        choices(() => SeatView.of(match, seat));
+
+    const passGrandeAndChica = [
+      (1, Paso()),
+      (2, Paso()),
+      (3, Paso()),
+      (0, Paso()),
+      (1, Paso()),
+      (2, Paso()),
+      (3, Paso()),
+      (0, Paso()),
+    ];
+
+    MatchState pares(List<int> score, {int target = 40}) {
+      final match = _playAll(
+        _match(
+          {0: '4 4 5 6', 1: 'R R 6 7', 2: '4 5 6 7', 3: '4 5 6 7'},
+          mano: 1,
+          score: score,
+          rules: Rules(target: target),
+        ),
+        [(1, const NoHayMus()), ...passGrandeAndChica, (1, const Envido(2))],
+      );
+      expect(_playing(match, Lance.pares), isTrue);
+      expect(match.hand.turn, 0);
+      return match;
+    }
+
+    test('answering last, never refuses when refusing gives the rivals the '
+        'match', () {
+      expect(
+        everyone(pares(const [38, 39]), 0),
+        everyElement(isNot(isA<NoQuiero>())),
+      );
+    });
+
+    test('with its partner still to answer, it doesn\'t leave it the '
+        'decision', () {
+      final match = _playAll(
+        _match(
+          {0: '4 4 5 6', 1: '4 5 6 7', 2: '5 5 6 7', 3: 'R R 6 7'},
+          mano: 1,
+          score: const [38, 39],
+        ),
+        [
+          (1, const NoHayMus()),
+          ...passGrandeAndChica,
+          (2, const Paso()),
+          (3, const Envido(2)),
+        ],
+      );
+      expect(match.hand.turn, 0);
+      expect(match.hand.phase, isA<LanceTurn>());
+      expect((match.hand.phase as LanceTurn).envite!.responders, [0, 2]);
+      expect(everyone(match, 0), everyElement(isNot(isA<NoQuiero>())));
+    });
+
+    test('with a target of 30 too', () {
+      expect(
+        everyone(pares(const [28, 29], target: 30), 0),
+        everyElement(isNot(isA<NoQuiero>())),
+      );
+    });
+
+    test('refusing a raise pays what was accepted: two tantos short, never '
+        'refuses it', () {
+      final match = _playAll(
+        _match(
+          {0: '4 5 6 7', 1: 'R R R 7', 2: '4 5 6 7', 3: '4 5 6 7'},
+          score: const [30, 38],
+        ),
+        [
+          (0, const NoHayMus()),
+          (0, const Envido(2)),
+          (1, const Envido(2)),
+          (2, const NoQuiero()),
+        ],
+      );
+      expect(match.hand.turn, 0);
+      expect(SeatView.of(match, 0).envite!.noQuieroPoints, 2);
+      expect(everyone(match, 0), everyElement(isNot(isA<NoQuiero>())));
+    });
+
+    test('one tanto short of the target is not the target: answers as '
+        'today', () {
+      expect(everyone(pares(const [30, 38]), 0), contains(isA<NoQuiero>()));
+    });
+
+    MatchState chica(
+      List<int> score, {
+      int mano = 0,
+      int seat = 0,
+      int target = 40,
+    }) {
+      final match = _playAll(
+        _match(
+          {
+            0: '4 5 6 7',
+            1: '4 5 6 7',
+            2: '4 5 6 7',
+            3: '4 5 6 7',
+            seat: 'R R C S',
+          },
+          mano: mano,
+          score: score,
+          rules: Rules(target: target),
+        ),
+        [
+          (mano, const NoHayMus()),
+          for (var i = 0; i < 4; i++) ((mano + i) % 4, const Paso()),
+          for (var i = 0; i < 4 && (mano + i) % 4 != seat; i++)
+            ((mano + i) % 4, const Paso()),
+        ],
+      );
+      expect(_playing(match, Lance.chica), isTrue);
+      expect(match.hand.turn, seat);
+      expect(match.hand.phase, isA<LanceTurn>());
+      expect((match.hand.phase as LanceTurn).envite, isNull);
+      return match;
+    }
+
+    test('one tanto short, opens with an envite whatever its hand: the '
+        'rivals\' «no quiero» would take it out', () {
+      expect(
+        everyone(chica(const [39, 38]), 0),
+        everyElement(isA<Envido>().having((e) => e.amount, 'amount', 2)),
+      );
+    });
+
+    test('with a target of 30 too', () {
+      expect(
+        everyone(chica(const [29, 28], target: 30), 0),
+        everyElement(isA<Envido>().having((e) => e.amount, 'amount', 2)),
+      );
+    });
+
+    test('also after the rivals passed', () {
+      expect(
+        everyone(chica(const [39, 38], mano: 1), 0),
+        everyElement(isA<Envido>().having((e) => e.amount, 'amount', 2)),
+      );
+    });
+
+    test('from either seat of the pair', () {
+      expect(
+        everyone(chica(const [39, 38], mano: 2, seat: 2), 2),
+        everyElement(isA<Envido>().having((e) => e.amount, 'amount', 2)),
+      );
+    });
+
+    test('a hand worth an órdago still throws it before the envite', () {
+      final match = _playAll(
+        _match({0: 'R R R R', ..._filler}, score: const [39, 38]),
+        [(0, const NoHayMus())],
+      );
+      expect(_playing(match, Lance.grande), isTrue);
+      expect(everyone(match, 0), contains(isA<Ordago>()));
+    });
+
+    test('two tantos short, opens as today', () {
+      expect(everyone(chica(const [38, 38]), 0), contains(isA<Paso>()));
+    });
+
+    test('advising its partner, never advises refusing', () {
+      expect(
+        choices(() => SeatView.advising(pares(const [38, 39]), 2)),
+        everyElement(isNot(isA<NoQuiero>())),
+      );
+    });
+  });
+
   test('plays whole matches with only legal moves', () {
     for (var seed = 0; seed < 12; seed++) {
       final bots = [

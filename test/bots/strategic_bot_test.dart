@@ -165,6 +165,121 @@ void main() {
           _playAll(grande('R C 7 5', score: score), [(1, const Ordago())]);
       expect(_choices(ordago(const [5, 35]), 0), everyElement(isA<Quiero>()));
       expect(_choices(ordago(const [35, 5]), 0), everyElement(isA<NoQuiero>()));
+      const thirty = Rules(target: 30);
+      MatchState ordagoTo30(List<int> score) => _playAll(
+        _match(
+          {0: 'R C 7 5', ..._filler},
+          mano: 1,
+          score: score,
+          rules: thirty,
+        ),
+        [(1, const NoHayMus()), (1, const Ordago())],
+      );
+      expect(
+        _choices(ordagoTo30(const [5, 25]), 0),
+        everyElement(isA<Quiero>()),
+      );
+      expect(
+        _choices(ordagoTo30(const [25, 5]), 0),
+        everyElement(isA<NoQuiero>()),
+      );
+    });
+
+    group('an órdago against the chance of winning the match by refusing', () {
+      MatchState lastToAnswer(String hand, List<int> score, Rules rules) =>
+          _playAll(
+            _match({0: hand, ..._filler}, mano: 1, score: score, rules: rules),
+            [(1, const NoHayMus()), (1, const Ordago()), (2, const NoQuiero())],
+          );
+      MatchState firstToAnswer(String hand, List<int> score, Rules rules) =>
+          _playAll(
+            _match({0: hand, ..._filler}, mano: 3, score: score, rules: rules),
+            [(3, const NoHayMus()), (3, const Ordago())],
+          );
+      const forty = Rules();
+      const thirty = Rules(target: 30);
+
+      test('refusing is worth the chance of the next hand, where the mano '
+          'passes to the other pair', () {
+        for (final (rules, scores) in [
+          (
+            forty,
+            const [
+              [35, 30],
+              [30, 35],
+              [0, 0],
+            ],
+          ),
+          (
+            thirty,
+            const [
+              [25, 20],
+            ],
+          ),
+        ]) {
+          for (final score in scores) {
+            final asPostre = SeatView.of(
+              lastToAnswer('R R R 7', score, rules),
+              0,
+            );
+            final asMano = SeatView.of(
+              _playAll(
+                _match({0: 'R R R 7', ..._filler}, score: score, rules: rules),
+                [(0, const NoHayMus()), (0, const Paso()), (1, const Ordago())],
+              ),
+              0,
+            );
+            final [us, them] = score;
+            final target = rules.target;
+            expect(
+              StrategicBot.nextHandChance(asPostre, give: 1),
+              matchChance(us, them + 1, target, mano: true),
+              reason: '$score to $target, postre now',
+            );
+            expect(
+              StrategicBot.nextHandChance(asMano, give: 1),
+              matchChance(us, them + 1, target, mano: false),
+              reason: '$score to $target, mano now',
+            );
+            expect(
+              StrategicBot.nextHandChance(asPostre, give: 1),
+              greaterThan(StrategicBot.nextHandChance(asMano, give: 1)),
+            );
+          }
+        }
+      });
+
+      test(
+        'the leader near the end refuses the hand the trailing pair accepts with',
+        () {
+          expect(
+            _choices(lastToAnswer('R C 7 5', const [38, 20], forty), 0),
+            everyElement(isA<NoQuiero>()),
+          );
+          expect(
+            _choices(lastToAnswer('R C 7 5', const [28, 10], thirty), 0),
+            everyElement(isA<NoQuiero>()),
+          );
+        },
+      );
+
+      test('never refuses when refusing hands the rivals the match', () {
+        for (final (rules, score) in [
+          (forty, const [38, 39]),
+          (thirty, const [28, 29]),
+        ]) {
+          expect(
+            _choices(lastToAnswer('4 5 6 7', score, rules), 0),
+            everyElement(isA<Quiero>()),
+            reason: '$score, last to answer',
+          );
+          expect(
+            _choices(firstToAnswer('4 5 6 7', score, rules), 0),
+            everyElement(isA<Quiero>()),
+            reason: '$score, partner still to answer',
+          );
+        }
+      });
     });
 
     test('without señas, lets the partner decide when its own hand is not '

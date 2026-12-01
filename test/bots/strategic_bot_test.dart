@@ -597,6 +597,36 @@ void main() {
     });
   });
 
+  group('the leader keeps off the órdago (#132)', () {
+    test('the leader needs a lance read of at least today\'s bar, and more '
+        'the surer it is of the juego', () {
+      expect(StrategicBot.leaderOrdagoBar(0.7, 0.5), closeTo(0.875, 1e-9));
+      expect(StrategicBot.leaderOrdagoBar(0.85, 0.5), closeTo(0.90, 1e-9));
+      expect(StrategicBot.leaderOrdagoBar(0.85, 0.2), closeTo(0.93, 1e-9));
+      expect(StrategicBot.leaderOrdagoBar(0.85, 0.9), closeTo(0.86, 1e-9));
+      expect(StrategicBot.leaderOrdagoBar(0.95, 0.5), closeTo(1.0, 1e-9));
+    });
+
+    test('the bar never drops below today\'s, rises with the chance of the '
+        'juego and falls with boldness', () {
+      for (var w = 0.70; w <= 1.0; w += 0.01) {
+        for (final personality in Personality.values) {
+          final b = personality.boldness;
+          final bar = StrategicBot.leaderOrdagoBar(w, b);
+          expect(bar, greaterThanOrEqualTo(0.95 - 0.15 * b));
+          expect(
+            StrategicBot.leaderOrdagoBar(w + 0.01, b),
+            greaterThanOrEqualTo(bar),
+          );
+          expect(
+            StrategicBot.leaderOrdagoBar(w, b + 0.1),
+            lessThanOrEqualTo(bar),
+          );
+        }
+      }
+    });
+  });
+
   test('plays whole matches with only legal moves', () {
     for (var seed = 0; seed < 12; seed++) {
       final bots = [

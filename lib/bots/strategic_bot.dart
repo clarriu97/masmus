@@ -60,6 +60,22 @@ final class StrategicBot implements Bot {
   /// After that it only accepts, refuses or goes to órdago.
   static const maxEnvites = 2;
 
+  /// A pair whose chance of winning the juego is at least [leaderAt] leads:
+  /// it stakes the match on an órdago only with a lance read [leaderMargin]
+  /// above that chance, and the bold a little less ([leaderDaring] per unit
+  /// of boldness from the middle).
+  static const leaderAt = 0.7;
+  static const leaderMargin = 0.05;
+  static const leaderDaring = 0.1;
+
+  /// The lance read a leading pair needs to open with an órdago, with
+  /// [matchChance] of winning the juego: never less than anyone near the end
+  /// needs, more the surer the juego is.
+  static double leaderOrdagoBar(double matchChance, double boldness) => max(
+    0.95 - boldness * 0.15,
+    matchChance + leaderMargin - leaderDaring * (boldness - 0.5),
+  );
+
   /// Every way of discarding is tried on [screenDeals] deals; the best
   /// [finalists] are tried again on [finalDeals] more before choosing.
   static const screenDeals = 60;

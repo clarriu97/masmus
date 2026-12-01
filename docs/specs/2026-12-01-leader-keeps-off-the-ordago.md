@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # The leader does not stake the match on an órdago (#132)
 

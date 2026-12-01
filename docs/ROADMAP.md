@@ -56,6 +56,40 @@ or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
 
+- **2026-12-01 · An órdago is answered on the chance of winning the match
+  (#131).** Answering an órdago, a bot compared its read of the lance with
+  `_continuing`, a line in the lead blind to what is left and to the mano.
+  Now it compares it with `StrategicBot.nextHandChance(view, give:)`:
+  `matchChance` (#130) of the score after refusing, with the next hand's
+  mano, which is the other pair's. A refusal that hands the rivals the
+  match is never said, as #129 does for envites. The partner margin (0.1)
+  stays; boldness doesn't enter, as before. `_continuing` stays for
+  `_open` (#132, #133). Spec:
+  `docs/specs/2026-12-01-accept-ordago-on-match-chance.md`.
+  - **Measured** over 20,000 duplicate matches on the same deals: 50.0 %
+    (49.3–50.7) against the bot before at 40, 50.1 % (49.4–50.8) at 30. A
+    style change that doesn't lose, as the owner accepted.
+  - **Against `HeuristicBot`**: 63.8 % (63.2–64.5), the same matches as the
+    bot before: `HeuristicBot` never throws an órdago, so the change never
+    plays against it.
+  - **Acceptance of órdagos** in mirror matches to 40 (20,000 each, same
+    seeds), with some pair at 30 or more, by lead:
+
+    | Lead | Before | Now |
+    |---|---|---|
+    | ≤ −15 | 72.3 % (71.0–73.5) | 74.4 % (73.1–75.6) |
+    | −14…−5 | 39.5 % (38.6–40.4) | 55.4 % (54.4–56.4) |
+    | −4…4 | 17.7 % (17.0–18.3) | 22.2 % (21.5–23.0) |
+    | 5…14 | 7.0 % (6.6–7.4) | 4.7 % (4.4–5.1) |
+    | ≥ 15 | 1.6 % (1.4–1.8) | 1.6 % (1.4–1.8) |
+    | both below 30 | 1.9 % (1.7–2.1) | 3.2 % (2.9–3.5) |
+
+    The trailing pair accepts far more near the end and the leader less.
+  - **Hands per match** go down a little: 7.96 against 8.02 in mirror
+    matches, −0.053 (±0.006) paired by seed. More accepted órdagos end
+    more matches; it is what the issue asks for, and #132 (the leader
+    stops staking the match) works the other way.
+
 - **2026-12-01 · The leader keeps off the órdago (#132).** The pair close
   to winning no longer stakes the match on one lance it is not surer of
   than of the juego. Spec:

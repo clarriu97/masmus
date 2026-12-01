@@ -42,7 +42,7 @@ In `_answer`, when `envite.ordago`:
 
 ```dart
 if (_ourNoQuieroLoses(view, envite)) return const Quiero();
-final refusing = refusingOrdago(view, envite);
+final refusing = nextHandChance(view, give: envite.noQuieroPoints);
 return read > refusing + (partnerAnswers ? clearOrdago : 0)
     ? const Quiero()
     : const NoQuiero();
@@ -84,9 +84,13 @@ return read > refusing + (partnerAnswers ? clearOrdago : 0)
 - `_continuing` stays: `_open` still uses it for the desperate órdago. Its
   removal goes with #132/#133, which own `_open`.
 
-`refusingOrdago(view, envite)` is a static method of `StrategicBot`,
-`@visibleForTesting`, so a test pins it against `matchChance` without
-sampling (see Tests); `_answer` calls it. Nothing else changes in
+`StrategicBot.nextHandChance(view, give:)` is a public static method: the
+chance of winning the match once this hand ends with `give` more tantos for
+the rivals, with the next hand's mano. A test pins it against
+`matchChance` without sampling, and #132 can reuse it (as built: the spec
+first named it `refusingOrdago(view, envite)`, `@visibleForTesting`; the
+project uses no such annotation and the general name serves both
+issues). Nothing else changes in
 `StrategicBot`, `Knowledge`, the engine or the UI. «Consultar al
 compañero» uses the same `choose`, so the advice follows.
 
@@ -205,3 +209,28 @@ None blocking; the simplest option was taken in each case.
 - Should boldness shift acceptance (e.g. ±0.1 per unit from the middle)?
   Not done; it would move the personality metrics the personality test
   pins.
+
+## As built
+
+- **Tests**: 1, 3 and 4 as written; 2 uses `R C 7 5` (a read of `R R R 7`
+  is above what refusing is worth at 38–20); 3's case after an accepted
+  envite became an órdago over a raise (accepted 2 at 36–36 accepts, at
+  36–35 decides on the comparison). Test 5 was dropped: no hand made the
+  partner margin deterministic across seeds; the margin is unchanged code.
+- **Measured** (20,000 duplicate matches each, 95 % Wilson):
+  - new against the baseline: 50.0 % (49.3–50.7) to 40, 50.1 %
+    (49.4–50.8) to 30;
+  - against `HeuristicBot`: 63.8 % (63.2–64.5), the same as the baseline
+    on the same deals (`HeuristicBot` never throws an órdago);
+  - acceptance by lead band: in `docs/ROADMAP.md`, as expected except
+    "unchanged with both below 30", which rose from 1.9 % to 3.2 %;
+  - **hands per match go down**, 7.96 against 8.02 in mirror matches
+    (−0.053 ± 0.006 paired by seed), against the criterion "not lower":
+    more accepted órdagos end more matches. Left to the owner.
+  - Matches lost by refusing an órdago: none by construction when the
+    refusal hands the match; not measured otherwise.
+
+- **Drift check** (`MATCH_CHANCE_MATCHES=20000`, seed 100001): 30 passes;
+  40 fails at decile 1 (21,785 deals): observed 0.140 against 0.152
+  predicted, off by 0.0112 with a tolerance of 0.0103. Refit pending,
+  once #132's refit is in `master`, with both changes.

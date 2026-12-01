@@ -625,6 +625,74 @@ void main() {
         }
       }
     });
+
+    bool opens(int us, int them, double chance, {bool nextMano = true}) =>
+        StrategicBot.opensWithOrdago(
+          chance: chance,
+          us: us,
+          them: them,
+          target: 40,
+          nextMano: nextMano,
+          boldness: Personality.calculador.boldness,
+        );
+
+    test('below a chance of 0.7 of the juego, today\'s rule', () {
+      for (final nextMano in [true, false]) {
+        expect(opens(31, 26, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(31, 26, 0.86, nextMano: nextMano), isFalse);
+        expect(opens(25, 35, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(15, 38, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(15, 38, 0.6, nextMano: nextMano), isTrue);
+        expect(opens(20, 20, 1.0, nextMano: nextMano), isFalse);
+      }
+    });
+
+    test('from a chance of 0.7 of the juego, the leader\'s bar', () {
+      for (final nextMano in [true, false]) {
+        expect(opens(32, 25, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(35, 25, 0.88, nextMano: nextMano), isFalse);
+        expect(opens(35, 25, 0.90, nextMano: nextMano), isTrue);
+        expect(opens(38, 15, 1.0, nextMano: nextMano), isFalse);
+      }
+    });
+
+    test('a leader with its own score short of the end never opens with an '
+        'órdago', () {
+      expect(opens(29, 10, 1.0), isFalse);
+    });
+
+    MatchState opening(String hand, List<int> score, {int target = 40}) =>
+        _playAll(
+          _match(
+            {0: hand, ..._filler},
+            mano: 1,
+            score: score,
+            rules: Rules(target: target),
+          ),
+          [
+            (1, const NoHayMus()),
+            (1, const Paso()),
+            (2, const Paso()),
+            (3, const Paso()),
+          ],
+        );
+
+    for (final (target, ahead, behind) in [
+      (40, const [38, 15], const [15, 38]),
+      (30, const [28, 5], const [5, 28]),
+    ]) {
+      test('to $target, R R C S at grande: no órdago at $ahead, órdago at '
+          '$behind', () {
+        expect(
+          _choices(opening('R R C S', ahead, target: target), 0),
+          everyElement(isNot(isA<Ordago>())),
+        );
+        expect(
+          _choices(opening('R R C S', behind, target: target), 0),
+          everyElement(isA<Ordago>()),
+        );
+      });
+    }
   });
 
   test('plays whole matches with only legal moves', () {

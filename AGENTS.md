@@ -122,7 +122,7 @@ tool/ci.sh e2e-ios small           # e2e flows (integration_test/) on the small 
 flutter test --update-goldens --tags golden test/goldens/branding_test.dart && dart run flutter_launcher_icons && dart run flutter_native_splash:create   # icon and splash (see ROADMAP → Identity for the two files to restore)
 just simulate                      # 20,000 simulated matches on every core, before merging engine changes
 just arena strategic ref@master    # bots against each other on every core: win rate, style (Markdown); also mirror, refit, drift
-just bot-issue                     # everything a bot issue measures, against master's bot, cached (~20 min on the M4)
+just bot-issue                     # everything a bot issue measures against master's bot, cached (~10 min on the M4)
 dart run tool/eval.dart            # the runner's runs, bots and options
 flutter devices
 flutter run -d <device-id>         # simulator, emulator or device; keep it running for hot reload

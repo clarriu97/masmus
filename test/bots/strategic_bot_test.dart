@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:masmus/bots/arena.dart';
 import 'package:masmus/bots/bot.dart';
 import 'package:masmus/bots/heuristic_bot.dart';
+import 'package:masmus/bots/match_chance.dart';
 import 'package:masmus/bots/random_bot.dart';
 import 'package:masmus/bots/strategic_bot.dart';
 import 'package:masmus/game/cards.dart';
@@ -638,8 +639,8 @@ void main() {
 
     test('below a chance of 0.7 of the juego, today\'s rule', () {
       for (final nextMano in [true, false]) {
-        expect(opens(31, 26, 0.88, nextMano: nextMano), isTrue);
-        expect(opens(31, 26, 0.86, nextMano: nextMano), isFalse);
+        expect(opens(30, 26, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(30, 26, 0.86, nextMano: nextMano), isFalse);
         expect(opens(25, 35, 0.88, nextMano: nextMano), isTrue);
         expect(opens(15, 38, 0.88, nextMano: nextMano), isTrue);
         expect(opens(15, 38, 0.6, nextMano: nextMano), isTrue);
@@ -649,9 +650,14 @@ void main() {
 
     test('from a chance of 0.7 of the juego, the leader\'s bar', () {
       for (final nextMano in [true, false]) {
+        final bar = StrategicBot.leaderOrdagoBar(
+          matchChance(35, 25, 40, mano: nextMano),
+          Personality.calculador.boldness,
+        );
+        expect(bar, greaterThan(0.875 + 0.01));
+        expect(opens(35, 25, bar - 0.005, nextMano: nextMano), isFalse);
+        expect(opens(35, 25, bar + 0.005, nextMano: nextMano), isTrue);
         expect(opens(32, 25, 0.88, nextMano: nextMano), isTrue);
-        expect(opens(35, 25, 0.88, nextMano: nextMano), isFalse);
-        expect(opens(35, 25, 0.90, nextMano: nextMano), isTrue);
         expect(opens(38, 15, 1.0, nextMano: nextMano), isFalse);
       }
     });

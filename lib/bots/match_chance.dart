@@ -5,8 +5,8 @@ import 'dart:math';
 /// current bots by `tool/match_chance.dart`, 20,000 matches each; matches to
 /// 30 are shorter in hands, so they get their own.
 const matchChanceConstants = <int, ({double a, double m})>{
-  30: (a: 0.784, m: 0.138),
-  40: (a: 0.755, m: 0.116),
+  30: (a: 0.809, m: 0.160),
+  40: (a: 0.783, m: 0.153),
 };
 
 /// The chance that the pair with [us] tantos wins the juego against [them],

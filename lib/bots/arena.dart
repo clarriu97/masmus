@@ -32,6 +32,39 @@ final class Style {
   double perHand(int count) => hands == 0 ? 0 : count / hands;
 
   double get acceptShare => answers == 0 ? 0 : quieros / answers;
+
+  List<int> get _counts => [
+    hands,
+    envites,
+    ordagos,
+    cuts,
+    answers,
+    quieros,
+    bluffs,
+    noQuieroLosses,
+    noQuieroLossesToOrdago,
+  ];
+
+  void _set(List<int> counts) {
+    hands = counts[0];
+    envites = counts[1];
+    ordagos = counts[2];
+    cuts = counts[3];
+    answers = counts[4];
+    quieros = counts[5];
+    bluffs = counts[6];
+    noQuieroLosses = counts[7];
+    noQuieroLossesToOrdago = counts[8];
+  }
+
+  /// Adds [other]'s counts to these.
+  void add(Style other) => _set([
+    for (final (i, count) in _counts.indexed) count + other._counts[i],
+  ]);
+
+  List<int> toJson() => _counts;
+
+  static Style fromJson(List<Object?> json) => Style().._set(json.cast<int>());
 }
 
 final class ArenaResult {
@@ -53,6 +86,35 @@ final class ArenaResult {
 
   /// 95 % Wilson score interval of [winRateA].
   (double, double) get interval => wilson(winsA, matches);
+
+  /// The results of consecutive seed ranges as one.
+  static ArenaResult merged(Iterable<ArenaResult> results) {
+    final a = Style();
+    final b = Style();
+    var matches = 0;
+    var winsA = 0;
+    for (final result in results) {
+      matches += result.matches;
+      winsA += result.winsA;
+      a.add(result.a);
+      b.add(result.b);
+    }
+    return ArenaResult(matches: matches, winsA: winsA, a: a, b: b);
+  }
+
+  Map<String, Object?> toJson() => {
+    'matches': matches,
+    'winsA': winsA,
+    'a': a.toJson(),
+    'b': b.toJson(),
+  };
+
+  static ArenaResult fromJson(Map<String, Object?> json) => ArenaResult(
+    matches: json['matches']! as int,
+    winsA: json['winsA']! as int,
+    a: Style.fromJson(json['a']! as List<Object?>),
+    b: Style.fromJson(json['b']! as List<Object?>),
+  );
 }
 
 /// The 95 % Wilson score interval for [wins] out of [total].

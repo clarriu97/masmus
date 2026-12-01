@@ -34,6 +34,29 @@ final class ScoreTable {
     }
   }
 
+  Map<String, Object?> toJson() => {
+    'matches': matches,
+    'hands': hands,
+    'cells': [
+      for (final MapEntry(key: cell, value: tally) in cells.entries)
+        [cell.us, cell.them, if (cell.mano) 1 else 0, tally.deals, tally.wins],
+    ],
+  };
+
+  static ScoreTable fromJson(Map<String, Object?> json) {
+    final table = ScoreTable()
+      ..matches = json['matches']! as int
+      ..hands = json['hands']! as int;
+    for (final cell
+        in (json['cells']! as List<Object?>).cast<List<Object?>>()) {
+      final [us, them, mano, deals, wins] = cell.cast<int>();
+      table.cells[(us: us, them: them, mano: mano == 1)] = Tally()
+        ..deals = deals
+        ..wins = wins;
+    }
+    return table;
+  }
+
   void addAll(ScoreTable other) {
     matches += other.matches;
     hands += other.hands;

@@ -9,6 +9,7 @@ import '../game/table.dart';
 import 'bot.dart';
 import 'estimate.dart';
 import 'heuristic_bot.dart';
+import 'match_chance.dart';
 
 /// Decides from estimates instead of rules of thumb: deals the hands it
 /// can't see at random, agreeing with what the table has said, and plays
@@ -60,6 +61,46 @@ final class StrategicBot implements Bot {
   /// After that it only accepts, refuses or goes to órdago.
   static const maxEnvites = 2;
 
+  /// A pair whose chance of winning the juego is at least [leaderAt] leads:
+  /// it stakes the match on an órdago only with a lance read [leaderMargin]
+  /// above that chance, and the bold a little less ([leaderDaring] per unit
+  /// of boldness from the middle).
+  static const leaderAt = 0.7;
+  static const leaderMargin = 0.05;
+  static const leaderDaring = 0.1;
+
+  /// The lance read a leading pair needs to open with an órdago, with
+  /// [matchChance] of winning the juego: never less than anyone near the end
+  /// needs, more the surer the juego is.
+  static double leaderOrdagoBar(double matchChance, double boldness) => max(
+    0.95 - boldness * 0.15,
+    matchChance + leaderMargin - leaderDaring * (boldness - 0.5),
+  );
+
+  /// Whether a bot opening a lance with read [chance] stakes the match on an
+  /// órdago, its pair at [us] against [them] and mano of the next hand or
+  /// not ([nextMano]). A leading pair, judged by [matchChance] from where the
+  /// match goes on after this hand, needs [leaderOrdagoBar]; anyone else
+  /// throws it near the end with a strong lance, or when the match is lost
+  /// anyway.
+  static bool opensWithOrdago({
+    required double chance,
+    required int us,
+    required int them,
+    required int target,
+    required bool nextMano,
+    required double boldness,
+  }) {
+    final juego = matchChance(us, them, target, mano: nextMano);
+    if (juego >= leaderAt) {
+      return us >= target - 10 && chance >= leaderOrdagoBar(juego, boldness);
+    }
+    final nearTheEnd = max(us, them) >= target - 10;
+    final continuing = (0.5 + (us - them) / target).clamp(0.05, 0.95);
+    return (nearTheEnd && chance >= 0.95 - boldness * 0.15) ||
+        (continuing < 0.15 && chance >= 0.6);
+  }
+
   /// Every way of discarding is tried on [screenDeals] deals; the best
   /// [finalists] are tried again on [finalDeals] more before choosing.
   static const screenDeals = 60;
@@ -104,10 +145,15 @@ final class StrategicBot implements Bot {
   /// Nobody has bet yet in this lance.
   Move _open(SeatView view, Lance lance, double chance) {
     final boldness = personality.boldness;
-    final nearTheEnd =
-        max(view.score[0], view.score[1]) >= view.rules.target - 10;
-    if ((nearTheEnd && chance >= 0.95 - boldness * 0.15) ||
-        (_continuing(view, give: 0) < 0.15 && chance >= 0.6)) {
+    final team = teamOf(view.seat);
+    if (opensWithOrdago(
+      chance: chance,
+      us: view.score[team],
+      them: view.score[1 - team],
+      target: view.rules.target,
+      nextMano: teamOf(view.mano) != team,
+      boldness: boldness,
+    )) {
       return const Ordago();
     }
     if (chance >= 0.64 - boldness * 0.1 || _theirNoQuieroWins(view)) {

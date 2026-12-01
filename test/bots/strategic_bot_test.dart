@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:masmus/bots/arena.dart';
 import 'package:masmus/bots/bot.dart';
 import 'package:masmus/bots/heuristic_bot.dart';
+import 'package:masmus/bots/match_chance.dart';
 import 'package:masmus/bots/random_bot.dart';
 import 'package:masmus/bots/strategic_bot.dart';
 import 'package:masmus/game/cards.dart';
@@ -595,6 +596,109 @@ void main() {
         everyElement(isNot(isA<NoQuiero>())),
       );
     });
+  });
+
+  group('the leader keeps off the órdago (#132)', () {
+    test('the leader needs a lance read of at least today\'s bar, and more '
+        'the surer it is of the juego', () {
+      expect(StrategicBot.leaderOrdagoBar(0.7, 0.5), closeTo(0.875, 1e-9));
+      expect(StrategicBot.leaderOrdagoBar(0.85, 0.5), closeTo(0.90, 1e-9));
+      expect(StrategicBot.leaderOrdagoBar(0.85, 0.2), closeTo(0.93, 1e-9));
+      expect(StrategicBot.leaderOrdagoBar(0.85, 0.9), closeTo(0.86, 1e-9));
+      expect(StrategicBot.leaderOrdagoBar(0.95, 0.5), closeTo(1.0, 1e-9));
+    });
+
+    test('the bar never drops below today\'s, rises with the chance of the '
+        'juego and falls with boldness', () {
+      for (var w = 0.70; w <= 1.0; w += 0.01) {
+        for (final personality in Personality.values) {
+          final b = personality.boldness;
+          final bar = StrategicBot.leaderOrdagoBar(w, b);
+          expect(bar, greaterThanOrEqualTo(0.95 - 0.15 * b));
+          expect(
+            StrategicBot.leaderOrdagoBar(w + 0.01, b),
+            greaterThanOrEqualTo(bar),
+          );
+          expect(
+            StrategicBot.leaderOrdagoBar(w, b + 0.1),
+            lessThanOrEqualTo(bar),
+          );
+        }
+      }
+    });
+
+    bool opens(int us, int them, double chance, {bool nextMano = true}) =>
+        StrategicBot.opensWithOrdago(
+          chance: chance,
+          us: us,
+          them: them,
+          target: 40,
+          nextMano: nextMano,
+          boldness: Personality.calculador.boldness,
+        );
+
+    test('below a chance of 0.7 of the juego, today\'s rule', () {
+      for (final nextMano in [true, false]) {
+        expect(opens(30, 26, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(30, 26, 0.86, nextMano: nextMano), isFalse);
+        expect(opens(25, 35, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(15, 38, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(15, 38, 0.6, nextMano: nextMano), isTrue);
+        expect(opens(20, 20, 1.0, nextMano: nextMano), isFalse);
+      }
+    });
+
+    test('from a chance of 0.7 of the juego, the leader\'s bar', () {
+      for (final nextMano in [true, false]) {
+        final bar = StrategicBot.leaderOrdagoBar(
+          matchChance(35, 25, 40, mano: nextMano),
+          Personality.calculador.boldness,
+        );
+        expect(bar, greaterThan(0.875 + 0.01));
+        expect(opens(35, 25, bar - 0.005, nextMano: nextMano), isFalse);
+        expect(opens(35, 25, bar + 0.005, nextMano: nextMano), isTrue);
+        expect(opens(32, 25, 0.88, nextMano: nextMano), isTrue);
+        expect(opens(38, 15, 1.0, nextMano: nextMano), isFalse);
+      }
+    });
+
+    test('a leader with its own score short of the end never opens with an '
+        'órdago', () {
+      expect(opens(29, 10, 1.0), isFalse);
+    });
+
+    MatchState opening(String hand, List<int> score, {int target = 40}) =>
+        _playAll(
+          _match(
+            {0: hand, ..._filler},
+            mano: 1,
+            score: score,
+            rules: Rules(target: target),
+          ),
+          [
+            (1, const NoHayMus()),
+            (1, const Paso()),
+            (2, const Paso()),
+            (3, const Paso()),
+          ],
+        );
+
+    for (final (target, ahead, behind) in [
+      (40, const [38, 15], const [15, 38]),
+      (30, const [28, 5], const [5, 28]),
+    ]) {
+      test('to $target, R R C S at grande: no órdago at $ahead, órdago at '
+          '$behind', () {
+        expect(
+          _choices(opening('R R C S', ahead, target: target), 0),
+          everyElement(isNot(isA<Ordago>())),
+        );
+        expect(
+          _choices(opening('R R C S', behind, target: target), 0),
+          everyElement(isA<Ordago>()),
+        );
+      });
+    }
   });
 
   test('plays whole matches with only legal moves', () {

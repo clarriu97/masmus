@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 done) | #129 … #142 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #132 done) | #129 … #142 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,37 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-01 · The leader keeps off the órdago (#132).** The pair close
+  to winning no longer stakes the match on one lance it is not surer of
+  than of the juego. Spec:
+  `docs/specs/2026-12-01-leader-keeps-off-the-ordago.md`.
+  - **The rule**: opening a lance, a pair whose `matchChance` (with the
+    next hand's mano) is at least 0.7 throws an órdago only with its own
+    score at the target − 10 or more and a lance read of max(0.95 −
+    0.15·b, W + 0.05 − 0.1·(b − 0.5)). Above W ≈ 0.95 only La Temeraria
+    can. Everyone else opens with an órdago as before; the pair behind is
+    #133.
+  - **Measured** over 20,000 mirror matches of El Calculador, same seeds:
+    with ≤ 5 tantos left and the rivals ≥ 15 away, a pair throws 0.103
+    (0.100–0.107) órdagos per hand, against 0.428 (0.413–0.444) before.
+    Matches last 8.11 hands (8.09–8.13) against 8.00 (7.98–8.02), and
+    end in an accepted órdago 42.3 % of the time (41.6–42.9) against
+    58.5 % (57.8–59.2). By who threw it: the leader 23.4 % of matches
+    (39.9 % before), level pairs 10.3 % (10.8 %), the pair behind 8.5 %
+    (7.8 %).
+  - **Strength**, 20,000 duplicate matches on the same deals: 50.3 %
+    (49.6–50.9) against the bot before; against `HeuristicBot` 64.8 %
+    (64.2–65.5), against 63.8 % (63.2–64.5) for the bot before.
+  - **`matchChance` refitted**: longer matches moved its curve. On
+    20,000 matches per target: 40, a 0.783 (0.776–0.790), m 0.153
+    (0.105–0.201); 30, a 0.809 (0.801–0.818), m 0.160 (0.111–0.209).
+    **Open**: the strict drift test still fails at decile 0 (at 40 it
+    predicts 0.064 and 0.049 happens, at 30 0.067 and 0.053; tolerance
+    about 0.01); the other deciles fit. A pair far behind wins less than
+    the curve's shape allows now that leaders seldom give a match away;
+    fitting that tail needs another form, left for an issue of its own.
+    The default run (200 matches) passes.
 
 - **2026-11-30 · A «no quiero» that gives the match is never said (#129).**
   The first issue of «M6 · Bots: el final de la partida». A «no quiero» is
@@ -105,6 +136,7 @@ or right after; business model; languages at launch; license.
     `dart run tool/match_chance.dart 40 20000` and `30 20000`. A test
     plays seeded matches to each target and fails when a decile drifts
     beyond 3·√(2p(1−p)/n); `MATCH_CHANCE_MATCHES=20000` makes it strict.
+  - **Refitted with #132** (40: a 0.783, m 0.153; 30: a 0.809, m 0.160).
 - **2026-11-24 · Uploads to TestFlight (#42).** `tool/ci.sh build-ipa`
   builds the `.ipa` with the release flags and automatic, cloud-managed
   signing (`xcodebuild -allowProvisioningUpdates`, no certificate kept

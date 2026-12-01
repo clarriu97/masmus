@@ -63,15 +63,20 @@ and as the reference the tables are built from.
 Pure Dart, no Flutter, usable from the runner and from `flutter test`:
 
 ```dart
-/// Runs [count] items in chunks of [chunk] on [workers] isolates and
-/// returns each chunk's result in chunk order, whatever the worker count.
-Future<List<R>> inChunks<R>({
-  required int count,
-  required R Function(int from, int to) run,
-  int? workers, // default: every logical core
-  int chunk = 10,
+/// Runs [run] on every range on up to [workers] isolates (every core by
+/// default) and returns the results in the order of [ranges], whatever the
+/// worker count. [onResult] gets each one as it comes, so a runner can cache
+/// it at once.
+Future<List<R>> inParallel<R>(
+  List<(int, int)> ranges,
+  R Function(int from, int to) run, {
+  int? workers,
+  void Function(int index, R result)? onResult,
   void Function(int done)? onProgress,
 });
+
+/// [inParallel] over [count] items in ranges of [chunk].
+Future<List<R>> inChunks<R>({required int count, required R Function(int, int) run, …});
 ```
 
 Every run type is a function of a seed range that returns integer tallies,
@@ -91,18 +96,21 @@ runs:
   arena A B           duplicate matches of A against B
   mirror BOT          BOT in four seats: hands per match, órdagos thrown
                       and accepted by score band, matches ended by each kind
-  refit TARGET        fit of matchChance's a and m, calibration by decile
-  drift TARGET        the strict check of test/bots/match_chance_fit_test.dart
+  refit [BOT]         fit of matchChance's a and m, calibration by decile
+  drift [BOT]         the strict check of test/bots/match_chance_fit_test.dart,
+                      to 40 and 30 unless --target says
   issue [--ref REF]   everything one bot issue measures, against REF
                       (default master): see "The measurements of an issue"
 
 options:
-  --matches N         matches (pairs × 2 for arena); default per run
+  --pairs N           deals of an arena, each played from both sides (10,000)
+  --matches N         matches of the other runs (20,000)
   --seed S            first seed; defaults as today's tools and tests
   --target 40|30      rules; other Rules fields keep their defaults
   --workers N         default: every logical core
   --no-cache          play everything again
   --json FILE         also write the raw tallies
+  --state DIR         where the cache and the lock live
 ```
 
 Bots: `strategic[:personality]`, `heuristic[:personality]`, `random`, and
@@ -118,13 +126,14 @@ Bots: `strategic[:personality]`, `heuristic[:personality]`, `random`, and
 - **Progress**: on stderr every 10 s: matches done of total, rate, time left
   (from the rate of the last minute), and a warning when the rate drops by a
   third (throttling or another run on the machine).
-- **One run at a time**: a lock file in `.dart_tool/eval/` makes a second
+- **One run at a time**: a lock (a symbolic link, created in one step) in
+  `.git/eval/`, shared by every worktree of the repository, makes a second
   runner wait, saying for whom, instead of halving both.
 - **Output**: Markdown on stdout, ready for a PR: what was run (bots and
   their code hash, rules, seeds, n), win rates with 95 % Wilson intervals,
   style per hand, hands per match; and the time it took.
 - **AOT**: `just` compiles the runner with `dart compile exe` into
-  `build/eval/` when its sources changed (about 1 s), since the cheaper
+  `build/eval/` when its sources changed (a few seconds), since the cheaper
   estimator runs 1.5× faster compiled (17.9 against 27.0 ms per match). The
   runner also works with `dart run`.
 - **Workers**: every logical core by default (10 on the M4: 5.5× one core;
@@ -133,18 +142,25 @@ Bots: `strategic[:personality]`, `heuristic[:personality]`, `random`, and
 
 ### 4. Results cache and the previous bot from git
 
-- **Cache**: `.dart_tool/eval/cache/`, one JSON file per chunk, keyed by a
-  SHA-256 of: the runner's schema version, the run kind, each bot's name and
-  personality and the **code hash** of its version (blob hashes of every file
-  under `lib/bots/` and `lib/game/`, from the working tree or from the git
-  ref), the rules, and the chunk's seed range. A run plays only the chunks it
-  lacks: «base vs heuristic» measured by the issue before is read back, and
-  40,000 matches after 20,000 play only the new 20,000. `--no-cache` ignores
-  it.
+- **Cache**: `.git/eval/cache/` (shared by every worktree), one JSON file
+  per chunk, written as soon as the chunk is played. Its key is a canonical
+  JSON of: the cache schema, the run kind, the **measuring code** (git's hash
+  of the blobs of `lib/game/` and of `bot.dart`, `arena.dart`, `mirror.dart`
+  and `match_chance_fit.dart`, always from the working tree), each bot's name
+  and personality and the **code of that bot** (the same hash over its file
+  and every file of `lib/bots/` it imports, from the working tree or from the
+  git ref), the rules, and the chunk's seed range. The file is named by a
+  64-bit FNV hash of the key and stores the key, which is compared on
+  reading, so a collision is a miss. A ref bot is keyed as the
+  `StrategicBot` it is, by its code: «ref vs heuristic» is read back from
+  «new vs heuristic» of the issue before, and 40,000 matches after 20,000
+  play only the new 20,000. Codes are read when the run starts, before it
+  waits for the lock. `--no-cache` ignores the cache.
 - **`ref@REF`**: the runner copies `lib/bots/` of `REF` (`git show`) into
   `build/eval/ref-<hash>/`, rewrites its imports so the engine and `Bot` /
-  `SeatView` come from the working tree, and runs a generated entry point
-  that registers those bots. It refuses, saying why, when `lib/game/` or
+  `SeatView` come from the working tree, and runs a generated, compiled
+  entry point that registers those bots, passing it the commit it resolved
+  so a moving ref can't change in between. It refuses, saying why, when `lib/game/` or
   `lib/bots/bot.dart` differ between `REF` and the working tree: then the
   two bots can't share one engine, and the change isn't a bot change.
 

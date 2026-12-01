@@ -871,7 +871,8 @@ or right after; business model; languages at launch; license.
 | Rules of the game | `docs/RULES.md`: rule ids `R-…`, examples `E-…`, whole hands `S-…` |
 | CI | `.github/workflows/`: `flutter.yml` (PR checks: `analyze`, `test`, `goldens` on macOS), `builds.yml` (release builds on `master`), `e2e.yml` (e2e on 2 iPhones and 2 Android APIs, release smoke; after merges, nightly, tags), `release.yml` (`v*` tags, ends uploading to Play), `play.yml` (signed bundle and store listing to Google Play, by hand or from Release), `testflight.yml` (signed `.ipa` to TestFlight, by hand); `tool/ci.sh` runs the same locally; gates and releasing in `docs/RELEASING.md` |
 | Branch protection | `master`: required `analyze`, `test`, `goldens` and `local-e2e` (reported by `tool/ci.sh all`); up to date with `master`; linear history; applies to admins; squash merge only, branches deleted on merge |
-| Chance of winning a juego | `lib/bots/match_chance.dart` (constants per target), measured and refitted by `lib/bots/match_chance_fit.dart` and `tool/match_chance.dart` |
+| Chance of winning a juego | `lib/bots/match_chance.dart` (constants per target), measured and refitted by `lib/bots/match_chance_fit.dart` and `just refit` / `just drift` |
+| Bot measurements | `tool/eval.dart` and `tool/eval/` (arena, mirror, refit, drift, the set of an issue; `ref@REF` bots), on every core through `lib/bots/evaluation.dart`; recipes in `justfile`; cache and lock in `.git/eval/`; design and measurements in `docs/bot-evaluation.md`. `tool/arena.dart` and `tool/match_chance.dart` are aliases |
 | Agent skills | `.claude/skills/` (`.agents` symlink), third-party ones pinned in `skills-lock.json` |
 | App ids | bundle id / applicationId `dev.larri.masmus`; display name «Más Mus» |
 | Icon and splash | `test/goldens/branding_test.dart` → `assets/branding/` → `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create` |

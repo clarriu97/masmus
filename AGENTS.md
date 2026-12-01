@@ -99,13 +99,14 @@ Project skills live in `.claude/skills/` (`.agents` is a symlink for other agent
 4. Bugs: first a test that reproduces it, then the fix.
 5. **Rules are tested against the spec.** Every rule in `docs/RULES.md` has a test that names it. Hands are built from explicit cards or a stacked deck, never from a random deal.
 6. **Scenario tests** drive the engine the way a match does: a stacked deck and a scripted list of actions, then the expected state, events and score breakdown. Build them with the helpers in `test/game/`; don't reach into engine internals.
-7. **Simulation tests** (`test/game/simulation_test.dart`) play seeded bot-vs-bot matches and check invariants after every move: the 40 cards are all distinct and accounted for, only the seat to act has legal moves, scores never go down, counts add up, every match ends, and a match restored from JSON plays on identically. 500 matches run with every `tool/ci.sh`; run 20,000 before merging engine changes. A failing seed goes into `_regressions` in that file.
-8. Bots get unit tests for canonical decisions (e.g. never "no quiero" with an unbeatable hand) and a seeded benchmark against baseline bots whose win rate must not regress.
-9. Widget tests for screens, controls, navigation and semantics. Controllers take a fake clock, so no test waits on real time.
-10. No `Future.delayed` to hide async timing. Use fakes, explicit pumps, `pumpAndSettle` only when animations settle. Flaky tests get fixed immediately.
-11. Test files mirror `lib/` (`lib/game/scoring.dart` → `test/game/scoring_test.dart`). Reuse the services' `forTesting()` fakes; don't invent new mocking patterns.
-12. From the first redesigned screen (M3) on: every screen and screen state gets a scenario in the layout matrix (devices × text 100/130/200 % × languages), key screens get goldens, and every user flow gets an end-to-end test in `integration_test/`.
-13. Legacy tests that break these rules are brought in line when touched, or deleted together with the legacy code they test.
+7. **Simulation tests** (`test/game/simulation_test.dart`) play seeded bot-vs-bot matches and check invariants after every move: the 40 cards are all distinct and accounted for, only the seat to act has legal moves, scores never go down, counts add up, every match ends, and a match restored from JSON plays on identically. 500 matches run with every `tool/ci.sh`; run 20,000 (`just simulate`, on every core) before merging engine changes. A failing seed goes into `_regressions` in that file.
+8. Bots get unit tests for canonical decisions (e.g. never "no quiero" with an unbeatable hand) and a seeded benchmark against baseline bots whose win rate must not regress. `test/bots/decisions_pin_test.dart` pins the bots' moves for fixed seeds: a change that moves it is a bot change, measured as one (arena against the bot before), and updates the pin in the same PR; a change meant to keep the decisions (speed, refactor) must leave it alone. `test/bots/results_pin_test.dart` pins what the measurements give for fixed seeds, and `test/bots/evaluation_test.dart` that they give it for any number of workers.
+9. **Bot measurements** go through `tool/eval.dart` (`just arena`, `mirror`, `refit`, `drift`, `bot-issue`): every core, the same numbers for the same seeds whatever the worker count, the previous bot from a git ref (`ref@master`), and a cache in `.git/eval/`, shared by every worktree, so nothing is measured twice. Never write throwaway runners or copy the previous bot by hand; never run two measurements at once (the runner waits for the one running, in any worktree). How it was designed and measured: `docs/bot-evaluation.md`.
+10. Widget tests for screens, controls, navigation and semantics. Controllers take a fake clock, so no test waits on real time.
+11. No `Future.delayed` to hide async timing. Use fakes, explicit pumps, `pumpAndSettle` only when animations settle. Flaky tests get fixed immediately.
+12. Test files mirror `lib/` (`lib/game/scoring.dart` → `test/game/scoring_test.dart`). Reuse the services' `forTesting()` fakes; don't invent new mocking patterns.
+13. From the first redesigned screen (M3) on: every screen and screen state gets a scenario in the layout matrix (devices × text 100/130/200 % × languages), key screens get goldens, and every user flow gets an end-to-end test in `integration_test/`.
+14. Legacy tests that break these rules are brought in line when touched, or deleted together with the legacy code they test.
 
 ## Commands
 
@@ -119,8 +120,10 @@ tool/ci.sh all                     # + release builds, e2e on both iPhone sizes 
 flutter test --update-goldens --tags golden   # after an intentional visual change (macOS); review the PNG diff
 tool/ci.sh e2e-ios small           # e2e flows (integration_test/) on the small iPhone simulator; also large, e2e-android
 flutter test --update-goldens --tags golden test/goldens/branding_test.dart && dart run flutter_launcher_icons && dart run flutter_native_splash:create   # icon and splash (see ROADMAP → Identity for the two files to restore)
-SIMULATION_MATCHES=20000 flutter test test/game/simulation_test.dart   # before merging engine changes (~2 min)
-dart run tool/arena.dart strategic heuristic 250   # bots against each other: win rate, style (Markdown)
+just simulate                      # 20,000 simulated matches on every core, before merging engine changes
+just arena strategic ref@master    # bots against each other on every core: win rate, style (Markdown); also mirror, refit, drift
+just bot-issue                     # everything a bot issue measures, against master's bot, cached (~20 min on the M4)
+dart run tool/eval.dart            # the runner's runs, bots and options
 flutter devices
 flutter run -d <device-id>         # simulator, emulator or device; keep it running for hot reload
 ```

@@ -276,14 +276,6 @@ final class StrategicBot implements Bot {
     );
   }
 
-  /// A rough chance of winning the match by carrying on after giving the
-  /// rivals [give] points: even at even scores, better the further ahead.
-  double _continuing(SeatView view, {required int give}) {
-    final team = teamOf(view.seat);
-    final lead = view.score[team] - (view.score[1 - team] + give);
-    return (0.5 + lead / view.rules.target).clamp(0.05, 0.95);
-  }
-
   /// Tries every way of throwing away 1 to 4 cards and keeps the one whose
   /// hand after drawing does best.
   List<PlayingCard> _bestDiscard(Knowledge knowledge) {

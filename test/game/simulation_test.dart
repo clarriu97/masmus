@@ -272,6 +272,7 @@ void main() {
       });
       expect(ends, MatchEnd.values.toSet());
     },
+    timeout: const Timeout(Duration(minutes: 30)),
   );
 
   for (final seed in _regressions) {

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:masmus/bots/arena.dart';
 import 'package:masmus/bots/bot.dart';
+import 'package:masmus/bots/evaluation.dart';
 import 'package:masmus/bots/heuristic_bot.dart';
 import 'package:masmus/bots/match_chance.dart';
 import 'package:masmus/bots/match_chance_fit.dart';
@@ -184,30 +185,61 @@ void main() {
     });
   });
 
-  /// More matches locally: `MATCH_CHANCE_MATCHES=20000 flutter test
-  /// test/bots/match_chance_fit_test.dart`. The tolerance shrinks with them.
+  /// More matches locally, on every core: `MATCH_CHANCE_MATCHES=20000
+  /// flutter test test/bots/match_chance_fit_test.dart`, or `just drift`.
+  /// The tolerance shrinks with them.
   for (final target in [30, 40]) {
-    test('the shipped constants still fit the bots to $target', () {
+    test('the shipped constants still fit the bots to $target', () async {
       final matches =
           int.tryParse(Platform.environment['MATCH_CHANCE_MATCHES'] ?? '') ??
           200;
-      final table = measureScores(
-        matches: matches,
-        seed: 100001,
-        rules: Rules(target: target),
-      );
-      for (final bin in calibration(table, target: target)) {
-        if (bin.deals < 50) {
-          continue;
-        }
-        final p = bin.predicted;
-        final tolerance = 3 * sqrt(2 * p * (1 - p) / bin.deals);
-        expect(
-          bin.observed,
-          closeTo(p, tolerance),
-          reason: 'decile ${bin.decile}, ${bin.deals} deals',
-        );
+      final rules = Rules(target: target);
+      final table = ScoreTable();
+      for (final chunk in await inChunks(
+        count: matches,
+        run: (from, to) => measureScores(
+          matches: to - from,
+          seed: 100001 + from,
+          rules: rules,
+        ),
+      )) {
+        table.addAll(chunk);
       }
+      expect(table.matches, matches);
+      expect([
+        for (final (:bin, :tolerance) in driftFailures(table, target: target))
+          'decile ${bin.decile}, ${bin.deals} deals: predicted '
+              '${bin.predicted.toStringAsFixed(3)}, observed '
+              '${bin.observed.toStringAsFixed(3)} (± '
+              '${tolerance.toStringAsFixed(3)})',
+      ], isEmpty);
     }, timeout: const Timeout(Duration(minutes: 30)));
   }
+
+  group('drift', () {
+    test('a table drawn from the shipped constants fits them', () {
+      final constants = matchChanceConstants[40]!;
+      expect(
+        driftFailures(_drawn(a: constants.a, m: constants.m), target: 40),
+        isEmpty,
+      );
+    });
+
+    test('a table drawn from other constants does not', () {
+      final failures = driftFailures(_drawn(a: 0.4, m: 0.4), target: 40);
+      expect(failures, isNotEmpty);
+      for (final (:bin, :tolerance) in failures) {
+        expect(bin.deals, greaterThanOrEqualTo(50));
+        expect((bin.observed - bin.predicted).abs(), greaterThan(tolerance));
+      }
+    });
+
+    test('deciles with fewer than 50 deals are not judged', () {
+      final table = ScoreTable();
+      for (var i = 0; i < 49; i++) {
+        table.add((us: 35, them: 0, mano: true), won: false);
+      }
+      expect(driftFailures(table, target: 40), isEmpty);
+    });
+  });
 }

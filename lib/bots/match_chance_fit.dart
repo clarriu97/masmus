@@ -34,6 +34,29 @@ final class ScoreTable {
     }
   }
 
+  Map<String, Object?> toJson() => {
+    'matches': matches,
+    'hands': hands,
+    'cells': [
+      for (final MapEntry(key: cell, value: tally) in cells.entries)
+        [cell.us, cell.them, if (cell.mano) 1 else 0, tally.deals, tally.wins],
+    ],
+  };
+
+  static ScoreTable fromJson(Map<String, Object?> json) {
+    final table = ScoreTable()
+      ..matches = json['matches']! as int
+      ..hands = json['hands']! as int;
+    for (final cell
+        in (json['cells']! as List<Object?>).cast<List<Object?>>()) {
+      final [us, them, mano, deals, wins] = cell.cast<int>();
+      table.cells[(us: us, them: them, mano: mano == 1)] = Tally()
+        ..deals = deals
+        ..wins = wins;
+    }
+    return table;
+  }
+
   void addAll(ScoreTable other) {
     matches += other.matches;
     hands += other.hands;
@@ -187,4 +210,24 @@ List<CalibrationBin> calibration(
           observed: wins[decile] / deals[decile],
         ),
   ];
+}
+
+/// A decile of [calibration] further from what [matchChance] predicts than
+/// chance allows: 3·√(2p(1−p)/n), deals of one match being correlated.
+typedef DriftFailure = ({CalibrationBin bin, double tolerance});
+
+/// The deciles with at least 50 deals where [table] drifts from the
+/// constants of [matchChance] for [target].
+List<DriftFailure> driftFailures(ScoreTable table, {required int target}) => [
+  for (final bin in calibration(table, target: target))
+    if (bin.deals >= 50)
+      if (driftTolerance(bin) case final tolerance
+          when (bin.observed - bin.predicted).abs() > tolerance)
+        (bin: bin, tolerance: tolerance),
+];
+
+/// How far [bin] may drift by chance alone.
+double driftTolerance(CalibrationBin bin) {
+  final p = bin.predicted;
+  return 3 * sqrt(2 * p * (1 - p) / bin.deals);
 }

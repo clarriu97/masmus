@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:masmus/bots/bot.dart';
 import 'package:masmus/bots/estimate.dart';
+import 'package:masmus/game/cards.dart';
 import 'package:masmus/game/deck.dart';
 import 'package:masmus/game/game_random.dart';
 import 'package:masmus/game/hand_state.dart';
@@ -242,5 +243,117 @@ void main() {
         reason: '$lance: $reading vs $blind',
       );
     }
+  });
+
+  group('valuing hands from tables', () {
+    /// Seat 0's view of a hand dealt from [seed], with 4 or 8 kings, señas
+    /// made by the time it is seen.
+    Knowledge knowledgeOf(int seed, Rules rules) {
+      final (deck, random) = shuffledDeck(GameRandom(seed));
+      final hand = HandState.deal(
+        rules: rules,
+        mano: seed % 4,
+        deck: deck,
+        random: random,
+      );
+      return Knowledge.of(
+        SeatView.of(
+          MatchState(
+            rules: rules,
+            score: const [0, 0],
+            handNumber: 2,
+            hand: hand,
+          ),
+          0,
+        ),
+      );
+    }
+
+    Map<int, HandValue> table(
+      Knowledge knowledge,
+      Map<int, List<PlayingCard>> others,
+    ) => {
+      for (final MapEntry(key: seat, value: cards) in others.entries)
+        seat: HandValue(cards, knowledge.rules),
+      knowledge.seat: HandValue(knowledge.cards, knowledge.rules),
+    };
+
+    for (final rules in const [Rules(), Rules(kings: Kings.four)]) {
+      test(
+        'every lance is won as HandValue says, ${rules.kings.name} kings',
+        () {
+          for (var seed = 0; seed < 400; seed++) {
+            final knowledge = knowledgeOf(seed, rules);
+            for (final lance in Lance.values) {
+              for (final partner in [true, false]) {
+                final others = knowledge.sampleOthers(Random(seed));
+                final values = table(knowledge, others);
+                if (!partner) {
+                  values.remove(knowledge.partner);
+                }
+                final won =
+                    bestTeam(lance, values, knowledge.mano) == knowledge.team;
+                expect(
+                  knowledge.winChance(
+                    lance,
+                    Random(seed),
+                    samples: 1,
+                    partner: partner,
+                  ),
+                  won ? 1 : 0,
+                  reason: 'seed $seed, $lance, partner $partner',
+                );
+              }
+            }
+          }
+        },
+      );
+
+      test('en paso points are counted as enPasoPoints says, '
+          '${rules.kings.name} kings', () {
+        for (var seed = 0; seed < 400; seed++) {
+          final knowledge = knowledgeOf(seed, rules);
+          final others = knowledge.sampleOthers(Random(seed));
+          final points = enPasoPoints(table(knowledge, others), knowledge.mano);
+          expect(
+            knowledge.advantage(Random(seed), samples: 1),
+            points[knowledge.team] - points[1 - knowledge.team],
+            reason: 'seed $seed',
+          );
+        }
+      });
+    }
+
+    test('a discard is judged on the hand it draws, as HandValue says', () {
+      for (var seed = 0; seed < 200; seed++) {
+        final knowledge = knowledgeOf(seed, const Rules());
+        final order = knowledge.drawOrders(Random(seed), 1).single;
+        final cards = [for (final i in order) spanishDeck[i]];
+        final keep = knowledge.cards.take(seed % 4).toList();
+        final others = [
+          for (final seat in seats)
+            if (seat != knowledge.seat) seat,
+        ];
+        final points = enPasoPoints({
+          for (final (i, seat) in others.indexed)
+            seat: HandValue(cards.sublist(i * 4, i * 4 + 4), knowledge.rules),
+          knowledge.seat: HandValue([
+            ...keep,
+            ...cards.skip(12).take(4 - keep.length),
+          ], knowledge.rules),
+        }, knowledge.mano);
+        expect(
+          knowledge.advantageAfterDrawing(keep, [order]),
+          points[knowledge.team] - points[1 - knowledge.team],
+          reason: 'seed $seed',
+        );
+      }
+    });
+
+    test('the deck index of every card is its place in the deck', () {
+      for (final (i, card) in spanishDeck.indexed) {
+        expect(deckIndex(card), i);
+      }
+    });
   });
 }

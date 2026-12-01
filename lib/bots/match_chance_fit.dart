@@ -211,3 +211,22 @@ List<CalibrationBin> calibration(
         ),
   ];
 }
+
+/// A decile of [calibration] further from what [matchChance] predicts than
+/// chance allows: 3·√(2p(1−p)/n), deals of one match being correlated.
+typedef DriftFailure = ({CalibrationBin bin, double tolerance});
+
+/// The deciles with at least 50 deals where [table] drifts from the
+/// constants of [matchChance] for [target].
+List<DriftFailure> driftFailures(ScoreTable table, {required int target}) => [
+  for (final bin in calibration(table, target: target))
+    if (bin.deals >= 50)
+      if (_tolerance(bin) case final tolerance
+          when (bin.observed - bin.predicted).abs() > tolerance)
+        (bin: bin, tolerance: tolerance),
+];
+
+double _tolerance(CalibrationBin bin) {
+  final p = bin.predicted;
+  return 3 * sqrt(2 * p * (1 - p) / bin.deals);
+}

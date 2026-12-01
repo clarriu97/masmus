@@ -1,0 +1,91 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:masmus/bots/evaluation.dart';
+import 'package:masmus/bots/heuristic_bot.dart';
+import 'package:masmus/bots/mirror.dart';
+import 'package:masmus/bots/strategic_bot.dart';
+import 'package:masmus/game/match.dart';
+import 'package:masmus/game/rules.dart';
+
+MirrorTally _mirror(int from, int to) => playMirror(
+  bot: (random) => StrategicBot(Personality.temeraria, random),
+  matches: to - from,
+  seed: 40 + from,
+  rules: const Rules(target: 30),
+);
+
+void main() {
+  group('lead bands', () {
+    test('wait until some pair is within 10 of the target', () {
+      expect(LeadBand.of(29, 0, 40), LeadBand.early);
+      expect(LeadBand.of(0, 29, 40), LeadBand.early);
+      expect(LeadBand.of(30, 0, 40), LeadBand.farAhead);
+      expect(LeadBand.of(0, 20, 30), LeadBand.farBehind);
+    });
+
+    test('split the lead at its edges', () {
+      for (final (lead, band) in [
+        (-15, LeadBand.farBehind),
+        (-14, LeadBand.behind),
+        (-5, LeadBand.behind),
+        (-4, LeadBand.level),
+        (4, LeadBand.level),
+        (5, LeadBand.ahead),
+        (14, LeadBand.ahead),
+        (15, LeadBand.farAhead),
+      ]) {
+        expect(LeadBand.of(35, 35 - lead, 40), band, reason: 'lead $lead');
+      }
+    });
+  });
+
+  group('mirror matches', () {
+    final tally = _mirror(0, 12);
+
+    test('count every match, its hands and how it ended', () {
+      expect(tally.matches, 12);
+      expect(tally.ends.fold(0, (sum, n) => sum + n), 12);
+      expect(tally.hands, greaterThanOrEqualTo(12));
+    });
+
+    test('never accept more órdagos than they answer', () {
+      for (final band in LeadBand.values) {
+        expect(
+          tally.accepted[band.index],
+          lessThanOrEqualTo(tally.answered[band.index]),
+        );
+      }
+      expect(tally.thrown.fold(0, (sum, n) => sum + n), greaterThan(0));
+    });
+
+    test('a match won by an accepted órdago counts as one', () {
+      final ordagos = tally.ends[MatchEnd.ordago.index];
+      final accepted = tally.accepted.fold(0, (sum, n) => sum + n);
+      expect(ordagos, lessThanOrEqualTo(accepted));
+    });
+
+    test('give the same numbers in chunks on any number of workers', () async {
+      final single = jsonEncode(tally.toJson());
+      for (final (workers, chunk) in [(1, 12), (3, 5), (10, 1)]) {
+        final merged = MirrorTally();
+        for (final part in await inChunks(
+          count: 12,
+          workers: workers,
+          chunk: chunk,
+          run: _mirror,
+        )) {
+          merged.add(part);
+        }
+        expect(jsonEncode(merged.toJson()), single, reason: '$workers');
+      }
+    });
+
+    test('survive JSON', () {
+      final back = MirrorTally.fromJson(
+        jsonDecode(jsonEncode(tally.toJson())) as Map<String, Object?>,
+      );
+      expect(jsonEncode(back.toJson()), jsonEncode(tally.toJson()));
+    });
+  });
+}

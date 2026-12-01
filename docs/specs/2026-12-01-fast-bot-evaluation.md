@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # Evaluate the bots as fast as the hardware allows (#147)
 

@@ -159,8 +159,9 @@ checks() {
 # Runs the e2e flows on a device. Simulators and emulators occasionally fail
 # to install or attach to the app before any test starts: they hang ("Error
 # waiting for a debug connection") or the load fails ("Failed to start Dart
-# Development Service"). A hung run is killed as soon as it is detected
-# (silent after the build, or past E2E_TIMEOUT); either case is retried once.
+# Development Service"), or Xcode is too slow to give its build settings.
+# A hung run is killed as soon as it is detected (silent after the build, or
+# past E2E_TIMEOUT); each case is retried once.
 # Once a test has run, a failure is real and is never retried.
 run_e2e() {
   local device=$1 attempt status log pid tailer hung built size last_size last_change start
@@ -203,6 +204,12 @@ run_e2e() {
     fi
     if [[ -z "$hung" && "$status" -ne 0 && -n "$built" ]] && grep -qE "Failed to load .*app_test\.dart" "$log"; then
       hung="the app failed to load before any test ran"
+    fi
+    # Flutter gives `xcodebuild -showBuildSettings` 60 s, twice, and on a
+    # busy runner with a freshly booted simulator that isn't always enough.
+    # Nothing has been compiled yet, so it is the machine's fault.
+    if [[ -z "$hung" && "$status" -ne 0 ]] && grep -q "No Xcode build settings have been found" "$log"; then
+      hung="Xcode took too long to give its build settings"
     fi
     rm -f "$log"
     if [[ -z "$hung" ]]; then

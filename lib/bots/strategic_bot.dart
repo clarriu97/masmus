@@ -188,7 +188,10 @@ final class StrategicBot implements Bot {
             .clamp(0.0, 1.0);
     final partnerAnswers = envite.responders.length > 1;
     if (envite.ordago) {
-      final refusing = _continuing(view, give: envite.noQuieroPoints);
+      if (_ourNoQuieroLoses(view, envite)) {
+        return const Quiero();
+      }
+      final refusing = nextHandChance(view, give: envite.noQuieroPoints);
       return read > refusing + (partnerAnswers ? clearOrdago : 0)
           ? const Quiero()
           : const NoQuiero();
@@ -260,12 +263,17 @@ final class StrategicBot implements Bot {
     ];
   }
 
-  /// A rough chance of winning the match by carrying on after giving the
-  /// rivals [give] points: even at even scores, better the further ahead.
-  double _continuing(SeatView view, {required int give}) {
+  /// The chance of winning the match once this hand ends with [give] more
+  /// tantos for the rivals, from the deal of the next one, whose mano is
+  /// the seat after this hand's and so the other pair's (R-FIN-4).
+  static double nextHandChance(SeatView view, {required int give}) {
     final team = teamOf(view.seat);
-    final lead = view.score[team] - (view.score[1 - team] + give);
-    return (0.5 + lead / view.rules.target).clamp(0.05, 0.95);
+    return matchChance(
+      view.score[team],
+      view.score[1 - team] + give,
+      view.rules.target,
+      mano: teamOf(view.mano) != team,
+    );
   }
 
   /// Tries every way of throwing away 1 to 4 cards and keeps the one whose

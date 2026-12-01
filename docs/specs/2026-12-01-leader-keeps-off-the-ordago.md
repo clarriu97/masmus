@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # The leader does not stake the match on an órdago (#132)
 
@@ -90,13 +90,13 @@ Values of the bar at 40 (W with the next hand's mano ours / not ours):
 
 | Score | W | Calculador | Prudente | Temeraria | Today (Calc.) |
 |---|---|---|---|---|---|
-| 31–26 | 0.69 / 0.68 | today's rule | today's rule | today's rule | 0.875 |
-| 32–25 | 0.755 / 0.746 | 0.875 | 0.92 | 0.815 | 0.875 |
-| 35–25 | 0.847 / 0.841 | 0.897 | 0.927 | 0.857 | 0.875 |
-| 38–15 | 0.967 / 0.965 | 1.017 (never) | 1.047 (never) | 0.977 | 0.875 |
-| 25–35 | 0.159 / 0.153 | today's rule | today's rule | today's rule | 0.875 |
+| 30–26 | 0.661 / 0.647 | today's rule | today's rule | today's rule | 0.875 |
+| 32–25 | 0.764 / 0.752 | 0.875 | 0.92 | 0.815 | 0.875 |
+| 35–25 | 0.856 / 0.848 | 0.898 | 0.928 | 0.858 | 0.875 |
+| 38–15 | 0.971 / 0.969 | 1.019 (never) | 1.049 (never) | 0.979 | 0.875 |
+| 25–35 | 0.152 / 0.144 | today's rule | today's rule | today's rule | 0.875 |
 
-At 30, 28–5 gives W 0.971 / 0.969 and 25–15 gives 0.856 / 0.848.
+At 30, 28–5 gives W 0.974 / 0.972 and 25–15 gives 0.864 / 0.855.
 
 ## Canonical decisions (unit tests)
 
@@ -120,18 +120,18 @@ seat 0 is postre; seats 1, 2 and 3 say paso at grande and seat 0 opens it
    - Monotone: never lower than today's bar, non-decreasing in W,
      non-increasing in boldness.
 5. **The threshold of the leader's branch**, exact, through the pure
-   predicate the bot's `_open` calls, `@visibleForTesting static bool
+   predicate the bot's `_open` calls, `static bool
    opensWithOrdago({chance, us, them, target, nextMano, boldness})`
    (today's `_continuing(give: 0)` is computed from `us`, `them` and
    `target` the same way):
-   - 31–26 to 40 (W 0.69), b = 0.5, chance 0.88 → órdago (today's rule).
-   - 35–25 (W 0.85), b = 0.5, chance 0.88 → no; chance 0.90 → órdago.
+   - 30–26 to 40 (W 0.66 / 0.65), b = 0.5, chance 0.88 → órdago (today's rule).
+   - 35–25 (W 0.85), b = 0.5: 0.005 under the bar → no; 0.005 over → órdago.
    - 29–10 (W ≈ 0.90, own score below 30), chance 1.0 → no (`us < target −
      10`, as today).
    - 25–35 and 15–38, chance 0.88 → órdago, unchanged.
 
 Why not the issue's example (`R R R 7`, postre, 35–25 vs 25–35): its read is
-0.995 (20,000 samples), above the leader's bar at 35–25 (0.897), so the
+0.995 (20,000 samples), above the leader's bar at 35–25 (0.898), so the
 leader would still throw it; and a read near the bar is unstable with the
 bot's 80 samples (standard error ≈ 0.03). The tests use scores where the
 two bars are far apart. The issue's 25–35 órdago holds today and keeps
@@ -230,6 +230,42 @@ tool/ci.sh all   # on the pushed head, for local-e2e
    production bot: no testing-only flags in `lib/`.
 6. Matches of 3 or 5 juegos use the current juego's score (`SeatView` has no
    `games`); that is #142.
+
+## Result
+
+Measured after refitting `matchChance` (below), 20,000 matches each.
+
+- **Leader's órdagos per hand**, «we are close, they are far», mirror
+  matches: 844 in 8,167 hands, 0.103 (0.100–0.107), against 2,880 in
+  6,725, 0.428 (0.413–0.444), for the previous bot on the same seeds.
+  Other buckets: «they are close, we are far» 7,198 in 8,167 (5,184 in
+  6,725 before); both close 1,594 in 3,476 (1,538 in 3,346); both far
+  5,308, as before.
+- **Hands per match**, mirror matches: 8.11 (8.09–8.13) against 8.00
+  (7.98–8.02); the duplicate arena against the previous bot, 8.07.
+- **Ends**: an accepted órdago 8,450 (42.3 %, 41.6–42.9) against 11,700
+  (58.5 %, 57.8–59.2); the count 11,124 against 7,749; a «no quiero» 426
+  against 551. Who threw the órdago that ended the match, by the
+  thrower's W: leader (≥ 0.7) 4,688 against 7,983, level 2,056 against
+  2,164, behind (< 0.3) 1,706 against 1,553.
+- **Win rate**: 50.3 % (49.6–50.9) against the previous bot;
+  64.8 % (64.2–65.5) against `HeuristicBot`, the previous bot 63.8 %
+  (63.2–64.5) on the same deals.
+- **`matchChance`**: the strict drift test failed at decile 0 for both
+  targets (predicted 0.066, observed 0.047 at 40). Refitted on 20,000
+  matches: 40, a 0.783 (0.776–0.790), m 0.153 (0.105–0.201); 30, a 0.809
+  (0.801–0.818), m 0.160 (0.111–0.209); 8.12 and 5.98 hands per match.
+  With these the strict test still fails at decile 0 only: predicted
+  0.064, observed 0.049 at 40 (14,219 deals); 0.067 and 0.053 at 30
+  (8,579 deals); tolerance 0.009 and 0.011. The logistic form can't follow
+  the tail now that the leader seldom gives a match away; changing the form
+  is left to an issue of its own. The default run of the test passes.
+- **Deviations**: `opensWithOrdago` is a plain public static, not
+  `@visibleForTesting` (`meta` is not a direct dependency). After the
+  refit 31–26 sits on W 0.700, so test 5 uses 30–26, and the 35–25 case
+  takes its reads 0.005 either side of the bar computed from
+  `matchChance`, so a later refit can't break it.
+- The simulation (`SIMULATION_MATCHES=20000`) passes.
 
 ## Open questions
 

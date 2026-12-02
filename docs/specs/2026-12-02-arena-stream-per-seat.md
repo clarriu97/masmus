@@ -1,4 +1,4 @@
-Status: draft
+Status: implemented
 
 # Arena: one random stream per seat (#151)
 
@@ -113,10 +113,12 @@ On the M4, through the runner, seeds from 0:
    «Before» is the arena with one stream per match and the pair tallies
    already in; «after» the arena with one stream per seat.
 2. **The default size of `just bot-issue`**, set from (1): the «new vs ref»
-   runs only need as many matches as give a half-width under the effects
-   M6 measures (most changes land at 50.0–50.3 %); runs whose metrics
-   aren't paired (against `HeuristicBot`, style by lead band in the mirror,
-   the refit and the drift check) keep 20,000.
+   runs need as many matches as give a half-width under the effects M6
+   measures (most changes land at 50.0–50.3 %); runs whose metrics aren't
+   paired (against `HeuristicBot`, style by lead band in the mirror, the
+   refit and the drift check) keep 20,000. Measured: 20,000 matches give
+   ±0.20 and 5,000 ±0.39 on a real difference, so «new vs ref» keeps
+   20,000 too (about a minute each) and the default doesn't change.
 3. **The baselines again**: `StrategicBot` against `HeuristicBot` and against
    random, and the mirror figures (hands per match, how matches end), with a
    note that arena and mirror numbers recorded before #151 aren't comparable
@@ -146,8 +148,6 @@ tool/ci.sh
 - `lib/bots/mirror.dart`: per-seat bots.
 - `tool/eval/report.dart`: the arena report's interval and pairs.
 - `tool/eval/cache.dart`: `cacheSchema` 2.
-- `tool/eval/runner.dart`: the default size of «new vs ref» in `issue`, if
-  the measurements call for it.
 - Tests: `test/bots/arena_test.dart`, `mirror_test.dart`,
   `results_pin_test.dart`, `evaluation_test.dart`, and the tool's tests.
 - Docs: `docs/ROADMAP.md` (decision for #151, #147's follow-ups),

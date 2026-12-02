@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #147 done) | #129 … #142, #147 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #147 #151 done) | #129 … #142, #147, #151 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,50 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-02 · Two bots are compared on the same luck (#151).** Every
+  seat of an arena or mirror match draws from its own random stream,
+  `Random(matchSeed * 4 + seat)`, the same in both matches of a deal, and
+  the arena's interval comes from the duplicate pairs. Spec:
+  `docs/specs/2026-12-02-arena-stream-per-seat.md`; measurements:
+  `docs/bot-evaluation.md`, the last section.
+  - **Before**, the four bots of a match shared one stream: one more number
+    drawn by one bot changed every later decision, so even identical bots
+    won both matches of a quarter of the deals by luck. **Now** identical
+    bots split every pair and «strategic vs `ref@master`» gives 50.0 % with
+    an interval of zero width.
+  - **A real difference**, today's bot against the one before #131 and
+    #132 (`ref@c8d7053`), half-width of the 95 % interval:
+
+    | Matches | Before (Wilson, as printed) | Before (pairs) | Now (pairs) |
+    |---|---|---|---|
+    | 2,000 | ±2.19 | ±1.59 | ±0.63 |
+    | 5,000 | ±1.39 | ±0.99 | ±0.39 |
+    | 20,000 | ±0.69 | ±0.50 | ±0.20 |
+
+    96 % of pairs split, against 74 % before: «new vs previous» needs 1/6
+    of the matches of the pairs' interval with shared streams, 1/12 of what
+    the Wilson interval claimed. Today's bot wins 50.7 % (50.5–50.9)
+    against it; before #151 the same run read 50.5 % (50.0–51.0).
+  - **`just bot-issue` keeps 20,000 matches per run.** The gain goes into
+    precision, not time: M6 changes have moved «new vs previous» by
+    0.0–0.3 points, which 20,000 matches now resolve (±0.20) and 5,000
+    don't (±0.39), and the two «new vs ref» arenas cost about a minute
+    each. The other runs pair nothing (against `HeuristicBot`, órdagos by
+    lead band in the mirror, the refit, the drift check) and need their
+    20,000 anyway. The whole set takes 4 min 33 s with the previous bot's
+    runs cached, about 10 min with none.
+  - **Not touched**: the refit and the drift check keep one stream per
+    match (they fit one bot and pair nothing), so the constants of
+    `matchChance` and the drift test's outcomes stay as they were; the
+    app's table already gave each bot its own stream; no bot decides
+    differently (`test/bots/decisions_pin_test.dart` unchanged).
+  - **Baselines with the new streams** (20,000 matches, seeds from 0, to
+    40): `StrategicBot` beats `HeuristicBot` 64.7 % (64.1–65.3) and random
+    79.1 % (78.5–79.6). Mirror matches of El Calculador: 8.11 hands per
+    match, ended by the count 54.9 %, by an accepted órdago 45.1 %, never by
+    a «no quiero». **Arena and mirror numbers recorded before #151 aren't
+    comparable** with these: the same seeds play other matches.
 
 - **2026-12-02 · The bots are measured on every core, the same numbers for
   the same seeds (#147).** Investigation: `docs/bot-evaluation.md`; spec:
@@ -93,8 +137,8 @@ or right after; business model; languages at launch; license.
     `master`), and the new bot against `master`'s wins exactly 50.0 % on
     the same deals.
   - **Follow-ups** (they change numbers or decisions): one random stream per
-    seat in the arena (1/16 of the matches for «new vs previous»), an
-    interval from the duplicate pairs, a partial shuffle and direct dealing
+    seat in the arena and an interval from the duplicate pairs (both done
+    in #151), a partial shuffle and direct dealing
     of hands that agree (~2.5–3× more), stopping a read once it is clear.
     `HeuristicBot` with boldness above 0.5 (La Temeraria, El Farolero) can
     raise forever against itself: it has no limit on envites (#75 gave

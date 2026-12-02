@@ -165,7 +165,8 @@ doc comments on public API, no other comments.
   1, the interval is the point 0.5); a bot's decisions in a seat don't
   depend on how many numbers another seat draws (a bot that draws extra
   numbers in one seat leaves the other seats' moves as they were).
-- **Same cards**: both matches of a pair are dealt the same hands.
+- **Same cards**: covered by identical bots splitting every pair, which
+  needs both matches of a deal dealt the same hands.
 - **Mirror**: a mirror match of a bot equals the arena match of that bot
   against itself on the same seed.
 - **Interval**: known values from pair counts, extremes clamped to 0–1, a
@@ -173,7 +174,8 @@ doc comments on public API, no other comments.
   and `merged` keep the pair counts.
 - **Workers**: `test/bots/evaluation_test.dart` keeps checking that results
   don't depend on the worker count.
-- **Cache**: an entry written under schema 1 is not read back.
+- **Cache**: keys hold schema 2 (and the hash of the arena's code changes
+  them anyway), so an entry written before is not read back.
 - **Pins**: `results_pin_test.dart` re-recorded; `decisions_pin_test.dart`
   untouched and green.
 - `tool/ci.sh`, `just simulate`, `tool/ci.sh all` on the pushed head.

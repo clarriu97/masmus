@@ -91,6 +91,14 @@ void main() {
       final arena = playArena(a: bot, b: bot, pairs: 3, seed: 40, rules: rules);
       final mirror = playMirror(bot: bot, matches: 3, seed: 40, rules: rules);
       expect(arena.a.hands, 2 * mirror.hands);
+      expect(
+        arena.a.ordagos + arena.b.ordagos,
+        2 * mirror.thrown.fold(0, (sum, n) => sum + n),
+      );
+      expect(
+        arena.a.quieros + arena.b.quieros,
+        greaterThanOrEqualTo(2 * mirror.accepted.fold(0, (sum, n) => sum + n)),
+      );
     });
 
     test('survive JSON', () {

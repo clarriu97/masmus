@@ -184,6 +184,7 @@ void main() {
       expect(_arena(back), _arena(result));
       expect(back.a.envites, result.a.envites);
       expect(back.b.noQuieroLossesToOrdago, result.b.noQuieroLossesToOrdago);
+      expect(back.pairs, result.pairs);
     });
 
     test('a score table survives it', () {
@@ -209,6 +210,7 @@ void main() {
       expect(both.winsA, 2 * one.winsA);
       expect(both.a.hands, 2 * one.a.hands);
       expect(both.b.quieros, 2 * one.b.quieros);
+      expect(both.pairs, [for (final count in one.pairs) 2 * count]);
     });
   });
 }

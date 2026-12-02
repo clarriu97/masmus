@@ -26,16 +26,20 @@ String arenaReport(ArenaResult result, {required String a, required String b}) {
   String noQuieroLosses(Style style) =>
       '${style.noQuieroLosses} (${style.noQuieroLossesToOrdago} to an órdago)';
   final (low, high) = result.interval;
+  final [none, one, both] = result.pairs;
   return '''
 | | $a | $b |
 |---|---|---|
-| Matches won | ${percent(result.winRateA)} (95 %: ${percent(low)}–${percent(high)}) | ${percent(1 - result.winRateA)} |
+| Matches won | ${percent(result.winRateA)} (95 % over ${none + one + both} pairs: ${percent(low)}–${percent(high)}) | ${percent(1 - result.winRateA)} |
 | Envites per hand | ${rate(result.a, result.a.envites)} | ${rate(result.b, result.b.envites)} |
 | Órdagos per hand | ${rate(result.a, result.a.ordagos)} | ${rate(result.b, result.b.ordagos)} |
 | Mus cut per hand | ${rate(result.a, result.a.cuts)} | ${rate(result.b, result.b.cuts)} |
 | Accepts | ${percent(result.a.acceptShare)} | ${percent(result.b.acceptShare)} |
 | Bets without the best hand | ${bluffShare(result.a)} | ${bluffShare(result.b)} |
 | Matches lost by a «no quiero» | ${noQuieroLosses(result.a)} | ${noQuieroLosses(result.b)} |
+
+Deals $a won in both matches / one / neither: $both / $one / $none. The
+interval comes from these pairs, not from the matches as if independent.
 
 Hands per match: ${result.handsPerMatch.toStringAsFixed(2)}.''';
 }

@@ -39,10 +39,37 @@ void main() {
     });
   });
 
+  group('the interval from the pairs', () {
+    test('matches known values', () {
+      final (low, high) = pairInterval([1, 2, 1]);
+      expect(low, closeTo(0.0999, 0.0005));
+      expect(high, closeTo(0.9001, 0.0005));
+    });
+
+    test('stays inside 0–1 at the extremes', () {
+      final (low, high) = pairInterval([1, 0, 3]);
+      expect(low, closeTo(0.26, 0.0005));
+      expect(high, 1);
+    });
+
+    test('is a point when every pair ends the same way', () {
+      expect(pairInterval([0, 10, 0]), (0.5, 0.5));
+      expect(pairInterval([0, 0, 5]), (1.0, 1.0));
+    });
+
+    test('says nothing with fewer than two pairs', () {
+      expect(pairInterval([0, 0, 0]), (0.0, 1.0));
+      expect(pairInterval([1, 0, 0]), (0.0, 1.0));
+    });
+  });
+
   test('every deal is played from both sides', () {
     final result = playArena(a: RandomBot.new, b: RandomBot.new, pairs: 20);
     expect(result.matches, 40);
     expect(result.a.hands, result.b.hands);
+    expect(result.pairs.reduce((x, y) => x + y), 20);
+    expect(result.winsA, result.pairs[1] + 2 * result.pairs[2]);
+    expect(result.interval, pairInterval(result.pairs));
   });
 
   test('identical bots win about half the time', () {

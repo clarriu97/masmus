@@ -89,7 +89,8 @@ final class MirrorTally {
 }
 
 /// Plays [matches] juegos with [bot] in all four seats, seeded from [seed]
-/// on, and tallies them.
+/// on, and tallies them. Each seat draws from its own stream, as in the
+/// arena: a mirror match is the arena's match of [bot] against itself.
 MirrorTally playMirror({
   required BotFactory bot,
   required int matches,
@@ -98,12 +99,14 @@ MirrorTally playMirror({
 }) {
   final tally = MirrorTally();
   for (var i = 0; i < matches; i++) {
-    final random = Random(seed + i);
     final match = MatchState.start(seed: seed + i, rules: rules);
     var end = MatchEnd.count;
     playMatch(
       match,
-      [for (final _ in seats) _Watched(bot(random), tally)],
+      [
+        for (final seat in seats)
+          _Watched(bot(seatRandom(seed + i, seat)), tally),
+      ],
       onHand: (hand) {
         tally.hands++;
         end = hand.end ?? end;

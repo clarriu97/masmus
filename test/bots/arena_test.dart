@@ -10,6 +10,25 @@ import 'package:masmus/game/move.dart';
 BotFactory _heuristic(Personality personality) =>
     (random) => HeuristicBot(personality, random);
 
+/// Plays as a HeuristicBot on a stream of its own, after drawing [extra]
+/// numbers from the stream the arena gave its seat: the same moves whatever
+/// [extra] is.
+final class _Drawing implements Bot {
+  _Drawing(this.extra, this._seat);
+
+  final int extra;
+  final Random _seat;
+  final _bot = HeuristicBot(Personality.prudente, Random(0));
+
+  @override
+  Move choose(SeatView view) {
+    for (var i = 0; i < extra; i++) {
+      _seat.nextInt(1 << 16);
+    }
+    return _bot.choose(view);
+  }
+}
+
 final class _NeverRefuses implements Bot {
   _NeverRefuses(Random random) : _random = RandomBot(random);
 
@@ -72,15 +91,36 @@ void main() {
     expect(result.interval, pairInterval(result.pairs));
   });
 
-  test('identical bots win about half the time', () {
+  test('identical bots play both matches of a deal alike and split every '
+      'pair', () {
     final result = playArena(
       a: _heuristic(Personality.calculador),
       b: _heuristic(Personality.calculador),
-      pairs: 150,
+      pairs: 40,
     );
-    final (low, high) = result.interval;
-    expect(low, lessThan(0.5));
-    expect(high, greaterThan(0.5));
+    expect(result.pairs, [0, 40, 0]);
+    expect(result.interval, (0.5, 0.5));
+    expect(result.a.toJson(), result.b.toJson());
+  });
+
+  test('each seat draws from its own stream: what one bot draws leaves the '
+      'others\' moves alone', () {
+    ArenaResult drawing(int extra) => playArena(
+      a: (random) => _Drawing(extra, random),
+      b: _heuristic(Personality.calculador),
+      pairs: 20,
+      seed: 7,
+    );
+    expect(drawing(5).toJson(), drawing(0).toJson());
+  });
+
+  test('seat streams are told apart by the match seed and the seat', () {
+    final first = [
+      for (final seat in [0, 1, 2, 3]) seatRandom(10, seat).nextInt(1 << 30),
+    ];
+    expect(first.toSet(), hasLength(4));
+    expect(seatRandom(10, 2).nextInt(1 << 30), first[2]);
+    expect(seatRandom(11, 2).nextInt(1 << 30), isNot(first[2]));
   });
 
   test('the heuristic bot clearly beats random play', () {

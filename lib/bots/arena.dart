@@ -166,9 +166,16 @@ final class ArenaResult {
   return (max(0, mean - margin), min(1, mean + margin));
 }
 
+/// The random stream of the bot at [seat] in the match of [matchSeed]: its
+/// own, so what one bot draws never changes what another one gets.
+Random seatRandom(int matchSeed, int seat) => Random(matchSeed * 4 + seat);
+
 /// Plays [pairs] × 2 matches between team A (bots from [a]) and team B
 /// ([b]). Each seed is played twice with the same deal and the teams swapped
-/// between seats 0/2 and 1/3, so the luck of the cards cancels out.
+/// between seats 0/2 and 1/3, so the luck of the cards cancels out. The bot
+/// in a seat draws from that seat's stream in both matches, so the luck of
+/// the bots cancels out too: bots that decide alike play both matches of a
+/// deal as the same game, and only the decisions that differ decide a pair.
 ArenaResult playArena({
   required BotFactory a,
   required BotFactory b,
@@ -184,10 +191,10 @@ ArenaResult playArena({
     var won = 0;
     for (final aSeatsEven in [true, false]) {
       final matchSeed = seed + i;
-      final random = Random(matchSeed * 2 + (aSeatsEven ? 0 : 1));
       final aTeam = aSeatsEven ? 0 : 1;
       final bots = [
-        for (final seat in seats) teamOf(seat) == aTeam ? a(random) : b(random),
+        for (final seat in seats)
+          (teamOf(seat) == aTeam ? a : b)(seatRandom(matchSeed, seat)),
       ];
       final winner = playMatch(
         MatchState.start(seed: matchSeed, rules: rules),

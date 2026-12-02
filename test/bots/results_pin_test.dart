@@ -10,7 +10,7 @@ String _style(Style s) =>
     '${s.quieros} ${s.bluffs} ${s.noQuieroLosses} ${s.noQuieroLossesToOrdago}';
 
 String _arena(ArenaResult r) =>
-    '${r.matches} ${r.winsA} | ${_style(r.a)} | ${_style(r.b)}';
+    '${r.matches} ${r.winsA} ${r.pairs} | ${_style(r.a)} | ${_style(r.b)}';
 
 String _scores(ScoreTable t) {
   final cells = t.cells.entries.toList()
@@ -25,8 +25,9 @@ String _scores(ScoreTable t) {
       '${cells.map((e) => '${e.key.us}-${e.key.them}${e.key.mano ? 'm' : 'p'}:${e.value.deals}/${e.value.wins}').join(' ')}';
 }
 
-/// Recorded from master at 96a9318: the same seeds give these numbers
-/// whatever runs them, and however many workers.
+/// The same seeds give these numbers whatever runs them, and however many
+/// workers. The arena's was recorded with one random stream per seat
+/// (#151), the score table's from master at 96a9318.
 void main() {
   test('an arena of StrategicBot against HeuristicBot', () {
     final result = playArena(
@@ -37,7 +38,7 @@ void main() {
     );
     expect(
       _arena(result),
-      '12 8 | 99 108 11 64 157 21 27 0 0 | 99 101 0 35 180 55 18 3 1',
+      '12 9 [0, 3, 3] | 102 117 14 67 188 33 28 0 0 | 102 119 0 35 195 63 22 1 1',
     );
   });
 

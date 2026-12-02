@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:masmus/bots/arena.dart';
 import 'package:masmus/bots/evaluation.dart';
 import 'package:masmus/bots/heuristic_bot.dart';
 import 'package:masmus/bots/mirror.dart';
@@ -79,6 +81,16 @@ void main() {
         }
         expect(jsonEncode(merged.toJson()), single, reason: '$workers');
       }
+    });
+
+    test('play the arena\'s match of a bot against itself on the same '
+        'seed', () {
+      StrategicBot bot(Random random) =>
+          StrategicBot(Personality.temeraria, random);
+      const rules = Rules(target: 30);
+      final arena = playArena(a: bot, b: bot, pairs: 3, seed: 40, rules: rules);
+      final mirror = playMirror(bot: bot, matches: 3, seed: 40, rules: rules);
+      expect(arena.a.hands, 2 * mirror.hands);
     });
 
     test('survive JSON', () {

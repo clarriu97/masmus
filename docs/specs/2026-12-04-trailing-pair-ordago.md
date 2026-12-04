@@ -267,15 +267,18 @@ static double trailingOrdagoBar(double matchChance, double boldness) =>
    are covered by the orderings test.
 4. Matches of 3 or 5 juegos use the current juego's score (#142).
 
+## Decisions of the owner (2026-12-04)
+
+1. **Margin 0.2**, not 0.1.
+2. **More matches ending in an accepted órdago is fine** (55.6 % against
+   45.1 %), as long as they don't get shorter.
+3. **`matchChance` is refitted in this issue**, documented in full: the
+   constants before and after with their intervals, the drift check before
+   and after, and every measurement of this spec repeated on the refitted
+   constants, in the PR and in `docs/ROADMAP.md`.
+
 ## Open questions for the owner
 
-1. **Margin 0.2 or 0.1?** 0.1 wins 0.6 points more but órdagos on almost
-   every opening when behind, whatever the cards. 0.2 is proposed.
-2. **More matches end in an órdago** (55.6 % against 45.1 %), though they
-   last slightly longer (8.23 against 8.11 hands in the mirror). Is that
-   the style wanted?
-3. **`matchChance` is refitted** in the same PR (a 0.840 → about 0.75):
-   every decision that reads W moves a little (#131's and #132's
-   too). Fine in this issue, or a refit of its own first?
-4. **The early desperate órdago goes** (both pairs below 30, today 1.9 % of
-   matches end that way). Fine, or keep it (variant C, same strength)?
+1. **The early desperate órdago goes** (both pairs below target − 10;
+   today 1.2 % of those openings, and 1.9 % of matches end that way).
+   Fine, or keep it (variant C, the same strength with margin 0.3)?

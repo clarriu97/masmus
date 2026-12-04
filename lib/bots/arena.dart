@@ -73,6 +73,7 @@ final class ArenaResult {
     required this.winsA,
     required this.a,
     required this.b,
+    required this.pairs,
   });
 
   final int matches;
@@ -80,12 +81,15 @@ final class ArenaResult {
   final Style a;
   final Style b;
 
+  /// How many deals A won in neither of their two matches, in one, in both.
+  final List<int> pairs;
+
   double get winRateA => winsA / matches;
 
   double get handsPerMatch => a.hands / matches;
 
-  /// 95 % Wilson score interval of [winRateA].
-  (double, double) get interval => wilson(winsA, matches);
+  /// 95 % interval of [winRateA] from the pairs (see [pairInterval]).
+  (double, double) get interval => pairInterval(pairs);
 
   /// The results of consecutive seed ranges as one.
   static ArenaResult merged(Iterable<ArenaResult> results) {
@@ -93,13 +97,23 @@ final class ArenaResult {
     final b = Style();
     var matches = 0;
     var winsA = 0;
+    final pairs = [0, 0, 0];
     for (final result in results) {
       matches += result.matches;
       winsA += result.winsA;
       a.add(result.a);
       b.add(result.b);
+      for (final (won, count) in result.pairs.indexed) {
+        pairs[won] += count;
+      }
     }
-    return ArenaResult(matches: matches, winsA: winsA, a: a, b: b);
+    return ArenaResult(
+      matches: matches,
+      winsA: winsA,
+      a: a,
+      b: b,
+      pairs: pairs,
+    );
   }
 
   Map<String, Object?> toJson() => {
@@ -107,6 +121,7 @@ final class ArenaResult {
     'winsA': winsA,
     'a': a.toJson(),
     'b': b.toJson(),
+    'pairs': pairs,
   };
 
   static ArenaResult fromJson(Map<String, Object?> json) => ArenaResult(
@@ -114,6 +129,7 @@ final class ArenaResult {
     winsA: json['winsA']! as int,
     a: Style.fromJson(json['a']! as List<Object?>),
     b: Style.fromJson(json['b']! as List<Object?>),
+    pairs: (json['pairs']! as List<Object?>).cast<int>(),
   );
 }
 
@@ -128,9 +144,38 @@ final class ArenaResult {
   return (max(0, center - margin), min(1, center + margin));
 }
 
+/// The 95 % normal interval of the share of matches won, from [pairs]: how
+/// many pairs of duplicate matches were won in neither match, in one, in
+/// both. Each pair scores 0, ½ or 1, and the interval is their mean ± 1.96
+/// standard errors, clamped to 0–1: the two matches of a deal are not
+/// independent, so this is the honest width, narrower than Wilson's on
+/// matches when the pair cancels luck out. A point when every pair ends the
+/// same way; 0–1 with fewer than two pairs.
+(double, double) pairInterval(List<int> pairs) {
+  final [none, one, both] = pairs;
+  final n = none + one + both;
+  if (n < 2) {
+    return (0, 1);
+  }
+  final mean = (one / 2 + both) / n;
+  final squares =
+      none * mean * mean +
+      one * (0.5 - mean) * (0.5 - mean) +
+      both * (1 - mean) * (1 - mean);
+  final margin = 1.96 * sqrt(squares / (n - 1) / n);
+  return (max(0, mean - margin), min(1, mean + margin));
+}
+
+/// The random stream of the bot at [seat] in the match of [matchSeed]: its
+/// own, so what one bot draws never changes what another one gets.
+Random seatRandom(int matchSeed, int seat) => Random(matchSeed * 4 + seat);
+
 /// Plays [pairs] × 2 matches between team A (bots from [a]) and team B
 /// ([b]). Each seed is played twice with the same deal and the teams swapped
-/// between seats 0/2 and 1/3, so the luck of the cards cancels out.
+/// between seats 0/2 and 1/3, so the luck of the cards cancels out. The bot
+/// in a seat draws from that seat's stream in both matches, so the luck of
+/// the bots cancels out too: bots that decide alike play both matches of a
+/// deal as the same game, and only the decisions that differ decide a pair.
 ArenaResult playArena({
   required BotFactory a,
   required BotFactory b,
@@ -139,15 +184,17 @@ ArenaResult playArena({
   Rules rules = const Rules(),
 }) {
   var winsA = 0;
+  final outcomes = [0, 0, 0];
   final styleA = Style();
   final styleB = Style();
   for (var i = 0; i < pairs; i++) {
+    var won = 0;
     for (final aSeatsEven in [true, false]) {
       final matchSeed = seed + i;
-      final random = Random(matchSeed * 2 + (aSeatsEven ? 0 : 1));
       final aTeam = aSeatsEven ? 0 : 1;
       final bots = [
-        for (final seat in seats) teamOf(seat) == aTeam ? a(random) : b(random),
+        for (final seat in seats)
+          (teamOf(seat) == aTeam ? a : b)(seatRandom(matchSeed, seat)),
       ];
       final winner = playMatch(
         MatchState.start(seed: matchSeed, rules: rules),
@@ -163,11 +210,19 @@ ArenaResult playArena({
         },
       );
       if (winner == aTeam) {
-        winsA++;
+        won++;
       }
     }
+    winsA += won;
+    outcomes[won]++;
   }
-  return ArenaResult(matches: pairs * 2, winsA: winsA, a: styleA, b: styleB);
+  return ArenaResult(
+    matches: pairs * 2,
+    winsA: winsA,
+    a: styleA,
+    b: styleB,
+    pairs: outcomes,
+  );
 }
 
 /// Plays [start] to the end of its juego with [bots] in their seats and

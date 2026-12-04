@@ -47,7 +47,8 @@ choice and the options discarded. The design that follows from it is
 - **Fewer matches for the same answer**: the duplicate format already halves
   the variance of «new vs previous» (the Wilson interval on matches ignores
   it), and one random stream per seat would cut it to 6 % (§6). Both change
-  reported numbers, so they are proposals, not part of #147.
+  reported numbers, so they are proposals, not part of #147; #151 did both
+  (see the end).
 - **GPU and SIMD: no**. A Metal round trip costs as much as a whole decision
   on the CPU, decisions are sequential, and the hot loop is a serial random
   number generator whose sequence the decisions depend on (§5).
@@ -394,3 +395,42 @@ With 10 workers the old bot took 405–588 s per personality, the new one
 70–93 s (5.8–6.3×). The arena gives the same 64.9 % (64.3–65.6) before and
 after; the new bot against `master`'s wins exactly 50.0 %, as identical
 bots must on duplicate deals.
+
+## After: one random stream per seat and the pairs' interval (#151)
+
+Spec: `docs/specs/2026-12-02-arena-stream-per-seat.md`. The arena and the
+mirror runs give every seat its own stream, `Random(matchSeed * 4 + seat)`,
+the same in both matches of a deal; the refit and the drift check keep one
+stream per match (they fit one bot and pair nothing). The arena's interval
+comes from the pairs. Measured on the M4, seeds from 0, «before» with one
+stream per match (the arena of #147 with the pair counts added), «after»
+with one per seat; half-widths of the 95 % interval in points:
+
+| A vs B | Matches | Streams | A wins | Pairs 2 / 1 / 0 | Wilson on matches | From the pairs |
+|---|---|---|---|---|---|---|
+| strategic vs `ref@master` (identical) | 2,000 | per match | 49.8 % | 124 / 748 / 128 | ±2.19 | ±1.56 |
+| | 5,000 | per match | 50.0 % | 315 / 1,870 / 315 | ±1.39 | ±0.98 |
+| | 20,000 | per match | 50.0 % | 1,255 / 7,485 / 1,260 | ±0.69 | ±0.49 |
+| | 2,000 | per seat | 50.0 % | 0 / 1,000 / 0 | ±2.19 | 0 |
+| | 5,000 | per seat | 50.0 % | 0 / 2,500 / 0 | ±1.39 | 0 |
+| | 20,000 | per seat | 50.0 % | 0 / 10,000 / 0 | ±0.69 | 0 |
+| strategic vs `ref@c8d7053` (before #131 and #132) | 2,000 | per match | 50.5 % | 136 / 738 / 126 | ±2.19 | ±1.59 |
+| | 5,000 | per match | 50.6 % | 335 / 1,858 / 307 | ±1.39 | ±0.99 |
+| | 20,000 | per match | 50.5 % | 1,361 / 7,379 / 1,260 | ±0.69 | ±0.50 |
+| | 2,000 | per seat | 51.0 % | 30 / 959 / 11 | ±2.19 | ±0.63 |
+| | 5,000 | per seat | 50.8 % | 70 / 2,399 / 31 | ±1.39 | ±0.39 |
+| | 20,000 | per seat | 50.7 % | 280 / 9,578 / 142 | ±0.69 | ±0.20 |
+
+- **Identical bots** now play both matches of every deal as the same game:
+  every pair splits and the interval is a point. Before, a quarter of the
+  pairs went to one side by the bots' luck alone.
+- **A real difference** (the two issues between `c8d7053` and today): 96 %
+  of pairs split; the variance per match is 8 % of what Wilson assumes, 16 %
+  of what the pairs gave before. «New vs previous» needs about 1/6 of the
+  matches of the pairs' interval with one stream per match, and 1/12 of
+  what the Wilson interval printed until now claimed: 2,000 matches give
+  ±0.63, as 20,000 gave ±0.69 before. §6 had estimated 1/16 against the
+  bot before #131, a smaller difference (fewer decisions differ, more pairs
+  split).
+- **Against `HeuristicBot` and random** the bots are too different to share
+  much: their intervals barely move.

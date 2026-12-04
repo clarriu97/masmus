@@ -95,6 +95,10 @@ void main() {
       );
       expect(keyWith('a'), isNot(keyWith('b')));
     });
+
+    test('hold the schema of the tallies, 2 since arenas count pairs', () {
+      expect((jsonDecode(key()) as Map<String, Object?>)['schema'], 2);
+    });
   });
 
   group('code', () {
@@ -277,6 +281,8 @@ import 'package:masmus/bots/bot.dart';
       expect(out, contains('### Arena: heuristic:calculador vs random'));
       expect(out, contains('seeds 0–11, 24 matches'));
       expect(out, contains('| Matches won |'));
+      expect(out, contains('95 % over 12 pairs'));
+      expect(out, contains('won in both matches / one / neither'));
       expect(out, contains('3 workers'));
     });
 

@@ -3,7 +3,7 @@ import 'dart:io';
 
 /// Raises this when the tallies a run stores change meaning, so old entries
 /// are not read back.
-const cacheSchema = 1;
+const cacheSchema = 2;
 
 /// The tallies of every chunk already played, one JSON file each, keyed by
 /// everything that decides them: the run, the bots and the code of each,

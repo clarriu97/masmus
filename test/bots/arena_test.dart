@@ -10,6 +10,25 @@ import 'package:masmus/game/move.dart';
 BotFactory _heuristic(Personality personality) =>
     (random) => HeuristicBot(personality, random);
 
+/// Plays as a HeuristicBot on a stream of its own, after drawing [extra]
+/// numbers from the stream the arena gave its seat: the same moves whatever
+/// [extra] is.
+final class _Drawing implements Bot {
+  _Drawing(this.extra, this._seat);
+
+  final int extra;
+  final Random _seat;
+  final _bot = HeuristicBot(Personality.prudente, Random(0));
+
+  @override
+  Move choose(SeatView view) {
+    for (var i = 0; i < extra; i++) {
+      _seat.nextInt(1 << 16);
+    }
+    return _bot.choose(view);
+  }
+}
+
 final class _NeverRefuses implements Bot {
   _NeverRefuses(Random random) : _random = RandomBot(random);
 
@@ -39,21 +58,69 @@ void main() {
     });
   });
 
+  group('the interval from the pairs', () {
+    test('matches known values', () {
+      final (low, high) = pairInterval([1, 2, 1]);
+      expect(low, closeTo(0.0999, 0.0005));
+      expect(high, closeTo(0.9001, 0.0005));
+    });
+
+    test('stays inside 0–1 at the extremes', () {
+      final (low, high) = pairInterval([1, 0, 3]);
+      expect(low, closeTo(0.26, 0.0005));
+      expect(high, 1);
+    });
+
+    test('is a point when every pair ends the same way', () {
+      expect(pairInterval([0, 10, 0]), (0.5, 0.5));
+      expect(pairInterval([0, 0, 5]), (1.0, 1.0));
+    });
+
+    test('says nothing with fewer than two pairs', () {
+      expect(pairInterval([0, 0, 0]), (0.0, 1.0));
+      expect(pairInterval([1, 0, 0]), (0.0, 1.0));
+    });
+  });
+
   test('every deal is played from both sides', () {
     final result = playArena(a: RandomBot.new, b: RandomBot.new, pairs: 20);
     expect(result.matches, 40);
     expect(result.a.hands, result.b.hands);
+    expect(result.pairs.reduce((x, y) => x + y), 20);
+    expect(result.winsA, result.pairs[1] + 2 * result.pairs[2]);
+    expect(result.interval, pairInterval(result.pairs));
   });
 
-  test('identical bots win about half the time', () {
+  test('identical bots play both matches of a deal alike and split every '
+      'pair', () {
     final result = playArena(
       a: _heuristic(Personality.calculador),
       b: _heuristic(Personality.calculador),
-      pairs: 150,
+      pairs: 40,
     );
-    final (low, high) = result.interval;
-    expect(low, lessThan(0.5));
-    expect(high, greaterThan(0.5));
+    expect(result.pairs, [0, 40, 0]);
+    expect(result.interval, (0.5, 0.5));
+    expect(result.a.toJson(), result.b.toJson());
+  });
+
+  test('each seat draws from its own stream: what one bot draws leaves the '
+      'others\' moves alone', () {
+    ArenaResult drawing(int extra) => playArena(
+      a: (random) => _Drawing(extra, random),
+      b: _heuristic(Personality.calculador),
+      pairs: 20,
+      seed: 7,
+    );
+    expect(drawing(5).toJson(), drawing(0).toJson());
+  });
+
+  test('seat streams are told apart by the match seed and the seat', () {
+    final first = [
+      for (final seat in [0, 1, 2, 3]) seatRandom(10, seat).nextInt(1 << 30),
+    ];
+    expect(first.toSet(), hasLength(4));
+    expect(seatRandom(10, 2).nextInt(1 << 30), first[2]);
+    expect(seatRandom(11, 2).nextInt(1 << 30), isNot(first[2]));
   });
 
   test('the heuristic bot clearly beats random play', () {

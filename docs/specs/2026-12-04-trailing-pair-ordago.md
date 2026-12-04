@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # The trailing pair órdagos in desperation (#133)
 
@@ -277,8 +277,10 @@ static double trailingOrdagoBar(double matchChance, double boldness) =>
    and after, and every measurement of this spec repeated on the refitted
    constants, in the PR and in `docs/ROADMAP.md`.
 
+4. **The early desperate órdago goes**: the `continuing < 0.15` clause is
+   removed, so nobody órdagos in desperation with both pairs below
+   target − 10; far behind early, the pair comes back with envites.
+
 ## Open questions for the owner
 
-1. **The early desperate órdago goes** (both pairs below target − 10;
-   today 1.2 % of those openings, and 1.9 % of matches end that way).
-   Fine, or keep it (variant C, the same strength with margin 0.3)?
+None.

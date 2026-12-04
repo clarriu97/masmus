@@ -44,7 +44,7 @@ interval comes from these pairs, not from the matches as if independent.
 Hands per match: ${result.handsPerMatch.toStringAsFixed(2)}.''';
 }
 
-/// Mirror matches: how they end and the órdagos by lead band.
+/// Mirror matches: how they end, the órdagos and the openings by lead band.
 String mirrorReport(MirrorTally tally) {
   String share(int count) => percent(count / tally.matches);
   return '''
@@ -55,7 +55,11 @@ ${share(tally.ends[MatchEnd.ordago.index])}.
 
 | Lead of the pair that acts | Órdagos thrown per match | Órdagos accepted (95 %) | Answered |
 |---|---|---|---|
-${[for (final band in LeadBand.values) '| ${band.label} | ${(tally.thrown[band.index] / tally.matches).toStringAsFixed(3)} | ${_rate(tally.accepted[band.index], tally.answered[band.index])} | ${tally.answered[band.index]} |'].join('\n')}''';
+${[for (final band in LeadBand.values) '| ${band.label} | ${(tally.thrown[band.index] / tally.matches).toStringAsFixed(3)} | ${_rate(tally.accepted[band.index], tally.answered[band.index])} | ${tally.answered[band.index]} |'].join('\n')}
+
+| Lead of the pair that opens | Openings | Envite | Órdago | Matches ended by its accepted órdago |
+|---|---|---|---|---|
+${[for (final band in LeadBand.values) '| ${band.label} | ${tally.opened[band.index]} | ${_rate(tally.openedEnvite[band.index], tally.opened[band.index])} | ${_rate(tally.openedOrdago[band.index], tally.opened[band.index])} | ${share(tally.endingOrdago[band.index])} |'].join('\n')}''';
 }
 
 /// The refit of [matchChance] to [target], as `tool/match_chance.dart`

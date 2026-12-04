@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #147 #151 done) | #129 … #142, #147, #151 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #147 #151 done) | #129 … #142, #147, #151 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,43 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-04 · The trailing pair órdagos in desperation (#133).** With
+  the rivals within 10 of the target and its chance of the juego below
+  0.3, a pair opens with an órdago on a lance read of
+  `matchChance` + 0.2 − 0.15·boldness (`trailingOrdagoBar`): small
+  envites would only feed the rivals. Nobody órdagos in desperation with
+  both pairs further from the target: the last of the linear
+  `_continuing` line is gone. The owner chose the margin (0.2, not 0.1,
+  which wins 0.6 points more but órdagos whatever the cards), more matches
+  ending in an órdago as long as they don't get shorter, the refit in this
+  issue, and no early desperation. Spec:
+  `docs/specs/2026-12-04-trailing-pair-ordago.md`.
+  - **Measured** against the bot before (`ref@master`), 20,000 matches
+    each, same deals: 50.9 % (50.7–51.1) to 40 and 50.9 % (50.6–51.1) to
+    30; against `HeuristicBot` 65.6 % (65.0–66.2), the bot before 64.7 %
+    (64.1–65.3).
+  - **Matches** (mirror, to 40): 8.18 hands against 8.11; ended by an
+    accepted órdago 58.2 % against 45.1 %, by the count 41.8 % against
+    54.9 %. The leader refuses almost every desperate órdago, and each
+    refusal pays the pair behind a tanto: it climbs back instead of
+    feeding the leader.
+  - **Openings** with some pair within 10 of the target, envite / órdago:
+    5–14 behind 2.6 % / 62.3 % (21.0 % / 16.6 % before); 15 or more
+    behind 1.1 % / 80.0 % (2.1 % / 36.0 %). The mirror report now shows
+    them by lead band, with the band of whoever threw the órdago that
+    ended each match.
+  - **`matchChance` refitted**: comebacks are more likely, so a lead is
+    worth less. 40: a 0.748 (0.742–0.755), m 0.144 (0.098–0.191); 30: a
+    0.740 (0.731–0.748), m 0.169 (0.122–0.217); a second refit with these
+    in the bot lands inside both intervals. **The strict drift check
+    passes at every decile, to 40 and to 30**: the tails that failed since
+    #132 fit now.
+  - **Discarded**: the issue's rule as written (W < 0.3 at any score)
+    wins 51.6 % but shortens matches to 7.52 hands with 65 % ending in an
+    órdago; margins 0.3 and 0.4 win less (50.8 %, 50.4 %).
+  - **Pins** re-recorded: every pinned decision and both pinned
+    measurements move.
 
 - **2026-12-02 · Two bots are compared on the same luck (#151).** Every
   seat of an arena or mirror match draws from its own random stream,

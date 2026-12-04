@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # The trailing pair órdagos in desperation (#133)
 
@@ -266,6 +266,44 @@ static double trailingOrdagoBar(double matchChance, double boldness) =>
 3. Only El Calculador was measured head to head; the other personalities
    are covered by the orderings test.
 4. Matches of 3 or 5 juegos use the current juego's score (#142).
+
+## Result
+
+Measured by `just bot-issue` against `ref@master` (`56872b2`) after the
+refit, 20,000 matches per run, the same seeds as above.
+
+- **`matchChance` refitted once and stable.** First refit on the new
+  bot: 40, a 0.748 (0.742–0.755), m 0.144 (0.098–0.191); 30, a 0.740
+  (0.731–0.748), m 0.169 (0.122–0.217). Refitted again with those
+  constants in the bot: 40, a 0.746 (0.739–0.753), m 0.138 (0.091–0.184);
+  30, a 0.742 (0.733–0.750), m 0.155 (0.107–0.203), within the intervals,
+  so the first refit is kept. The strict drift check **passes at every
+  decile, to 40 and to 30**, deciles 0 and 9 included, which fail on
+  `master` (40, decile 0: predicted 0.067, observed 0.066, tolerance
+  0.010; decile 9: 0.933 and 0.934).
+- **Against the previous bot**, same deals: to 40, 50.9 % (50.7–51.1),
+  8.15 hands; to 30, 50.9 % (50.6–51.1), 5.98 hands.
+- **Against `HeuristicBot`**: 65.6 % (65.0–66.2), 8.05 hands; the
+  previous bot 64.7 % (64.1–65.3), 8.01 hands.
+- **Mirror matches**: 8.18 hands against 8.11; ended by the count 41.8 %
+  against 54.9 %, by an accepted órdago 58.2 % against 45.1 %, by a «no
+  quiero» 0.0 % both.
+- **Openings with some pair within 10 of the target** (envite / órdago):
+  ≤ −15, 1.1 % / 80.0 % (2.1 % / 36.0 %); −14…−5, 2.6 % / 62.3 %
+  (21.0 % / 16.6 %); −4…4, 22.6 % / 17.9 % (23.1 % / 16.5 %); 5…14,
+  28.2 % / 15.9 % (29.4 % / 11.9 %); ≥ 15, 42.4 % / 5.8 % (41.3 % /
+  2.4 %). Both below target − 10: 0.0 % órdagos (1.2 %).
+- **Acceptance of órdagos** by the answering pair's lead: 5…14, 5.4 %
+  (4.0 %); ≥ 15, 2.0 % (1.3 %); −14…−5, 49.1 % (55.6 %). The leader's
+  órdagos rise a little (5…14 opens with one 15.9 % against 11.9 %): with
+  the flatter curve, W ≥ 0.7 needs a larger lead, so #132's bar applies
+  at fewer scores.
+- **Tests**: the canonical decisions above; the personality orderings and
+  «each beats `RandomBot`» pass; the decisions pin and the results pin
+  re-recorded (all 12 pinned decisions and both pinned measurements move).
+- **Deviations**: the mirror's openings table reports the band of whoever
+  threw the órdago that ended a match per band, not per W. Test 3 at 30
+  uses 0–15 as the early score.
 
 ## Decisions of the owner (2026-12-04)
 

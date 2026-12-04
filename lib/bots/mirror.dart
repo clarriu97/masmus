@@ -39,7 +39,9 @@ enum LeadBand {
 }
 
 /// How a bot plays the end of a match against itself: hands per match, how
-/// matches end, and órdagos thrown, answered and accepted by [LeadBand].
+/// matches end, órdagos thrown, answered and accepted by [LeadBand], the
+/// lances each band opened with an envite or an órdago, and the band of
+/// whoever threw the órdago that ended a match.
 final class MirrorTally {
   var matches = 0;
   var hands = 0;
@@ -47,6 +49,11 @@ final class MirrorTally {
   final thrown = List.filled(LeadBand.values.length, 0);
   final answered = List.filled(LeadBand.values.length, 0);
   final accepted = List.filled(LeadBand.values.length, 0);
+  final opened = List.filled(LeadBand.values.length, 0);
+  final openedEnvite = List.filled(LeadBand.values.length, 0);
+  final openedOrdago = List.filled(LeadBand.values.length, 0);
+  final endingOrdago = List.filled(LeadBand.values.length, 0);
+  int? _lastOrdago;
 
   void add(MirrorTally other) {
     matches += other.matches;
@@ -56,6 +63,10 @@ final class MirrorTally {
       (thrown, other.thrown),
       (answered, other.answered),
       (accepted, other.accepted),
+      (opened, other.opened),
+      (openedEnvite, other.openedEnvite),
+      (openedOrdago, other.openedOrdago),
+      (endingOrdago, other.endingOrdago),
     ]) {
       for (var i = 0; i < mine.length; i++) {
         mine[i] += theirs[i];
@@ -70,6 +81,10 @@ final class MirrorTally {
     'thrown': thrown,
     'answered': answered,
     'accepted': accepted,
+    'opened': opened,
+    'openedEnvite': openedEnvite,
+    'openedOrdago': openedOrdago,
+    'endingOrdago': endingOrdago,
   };
 
   static MirrorTally fromJson(Map<String, Object?> json) {
@@ -81,6 +96,10 @@ final class MirrorTally {
       ('thrown', tally.thrown),
       ('answered', tally.answered),
       ('accepted', tally.accepted),
+      ('opened', tally.opened),
+      ('openedEnvite', tally.openedEnvite),
+      ('openedOrdago', tally.openedOrdago),
+      ('endingOrdago', tally.endingOrdago),
     ]) {
       list.setAll(0, (json[name]! as List<Object?>).cast<int>());
     }
@@ -115,6 +134,9 @@ MirrorTally playMirror({
     tally
       ..matches += 1
       ..ends[end.index] += 1;
+    if (end == MatchEnd.ordago) {
+      tally.endingOrdago[tally._lastOrdago!]++;
+    }
   }
   return tally;
 }
@@ -141,6 +163,15 @@ final class _Watched implements Bot {
       }
     } else if (move is Ordago) {
       _tally.thrown[band]++;
+      _tally._lastOrdago = band;
+    }
+    if (view.envite == null && view.lance != null) {
+      _tally.opened[band]++;
+      if (move is Envido) {
+        _tally.openedEnvite[band]++;
+      } else if (move is Ordago) {
+        _tally.openedOrdago[band]++;
+      }
     }
     return move;
   }

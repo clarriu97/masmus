@@ -67,6 +67,25 @@ void main() {
       expect(ordagos, lessThanOrEqualTo(accepted));
     });
 
+    test('count openings by band, never more envites and órdagos than '
+        'openings', () {
+      expect(tally.opened.fold(0, (sum, n) => sum + n), greaterThan(0));
+      for (final band in LeadBand.values) {
+        expect(
+          tally.openedEnvite[band.index] + tally.openedOrdago[band.index],
+          lessThanOrEqualTo(tally.opened[band.index]),
+        );
+      }
+    });
+
+    test('every match won by an accepted órdago has the band of whoever '
+        'threw it', () {
+      expect(
+        tally.endingOrdago.fold(0, (sum, n) => sum + n),
+        tally.ends[MatchEnd.ordago.index],
+      );
+    });
+
     test('give the same numbers in chunks on any number of workers', () async {
       final single = jsonEncode(tally.toJson());
       for (final (workers, chunk) in [(1, 12), (3, 5), (10, 1)]) {

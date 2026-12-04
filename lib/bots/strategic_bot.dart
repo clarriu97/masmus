@@ -70,6 +70,18 @@ final class StrategicBot implements Bot {
   static const leaderMargin = 0.05;
   static const leaderDaring = 0.1;
 
+  /// A pair whose chance of winning the juego is below [trailingAt], with
+  /// the rivals within 10 of the target, is in desperation: small envites
+  /// only feed the rivals, so it stakes the match on an órdago with a lance
+  /// read [trailingMargin] above that chance, the bold with less.
+  static const trailingAt = 0.3;
+  static const trailingMargin = 0.2;
+
+  /// The lance read a pair in desperation needs to open with an órdago,
+  /// with [matchChance] of winning the juego.
+  static double trailingOrdagoBar(double matchChance, double boldness) =>
+      matchChance + trailingMargin - 0.15 * boldness;
+
   /// The lance read a leading pair needs to open with an órdago, with
   /// [matchChance] of winning the juego: never less than anyone near the end
   /// needs, more the surer the juego is.
@@ -82,8 +94,8 @@ final class StrategicBot implements Bot {
   /// órdago, its pair at [us] against [them] and mano of the next hand or
   /// not ([nextMano]). A leading pair, judged by [matchChance] from where the
   /// match goes on after this hand, needs [leaderOrdagoBar]; anyone else
-  /// throws it near the end with a strong lance, or when the match is lost
-  /// anyway.
+  /// throws it near the end with a strong lance, or in desperation with
+  /// [trailingOrdagoBar].
   static bool opensWithOrdago({
     required double chance,
     required int us,
@@ -96,10 +108,13 @@ final class StrategicBot implements Bot {
     if (juego >= leaderAt) {
       return us >= target - 10 && chance >= leaderOrdagoBar(juego, boldness);
     }
-    final nearTheEnd = max(us, them) >= target - 10;
-    final continuing = (0.5 + (us - them) / target).clamp(0.05, 0.95);
-    return (nearTheEnd && chance >= 0.95 - boldness * 0.15) ||
-        (continuing < 0.15 && chance >= 0.6);
+    final strongNearTheEnd =
+        max(us, them) >= target - 10 && chance >= 0.95 - boldness * 0.15;
+    final desperate =
+        juego < trailingAt &&
+        them >= target - 10 &&
+        chance >= trailingOrdagoBar(juego, boldness);
+    return strongNearTheEnd || desperate;
   }
 
   /// Every way of discarding is tried on [screenDeals] deals; the best

@@ -838,6 +838,103 @@ void main() {
     }
   });
 
+  group('the trailing pair órdagos in desperation (#133)', () {
+    test('a pair in desperation needs a lance read a little above its '
+        'chance of the juego, the bold less', () {
+      expect(StrategicBot.trailingOrdagoBar(0.1, 0.5), closeTo(0.225, 1e-9));
+      expect(StrategicBot.trailingOrdagoBar(0.1, 0.2), closeTo(0.27, 1e-9));
+      expect(StrategicBot.trailingOrdagoBar(0.1, 0.9), closeTo(0.165, 1e-9));
+      for (var w = 0.0; w < StrategicBot.trailingAt; w += 0.01) {
+        for (final personality in Personality.values) {
+          final b = personality.boldness;
+          final bar = StrategicBot.trailingOrdagoBar(w, b);
+          expect(
+            StrategicBot.trailingOrdagoBar(w + 0.01, b),
+            greaterThanOrEqualTo(bar),
+          );
+          expect(
+            StrategicBot.trailingOrdagoBar(w, b + 0.1),
+            lessThanOrEqualTo(bar),
+          );
+        }
+      }
+    });
+
+    bool opens(int us, int them, double chance, {bool nextMano = true}) =>
+        StrategicBot.opensWithOrdago(
+          chance: chance,
+          us: us,
+          them: them,
+          target: 40,
+          nextMano: nextMano,
+          boldness: Personality.calculador.boldness,
+        );
+
+    test('with the rivals within 10 of the target, the bar of '
+        'desperation', () {
+      for (final nextMano in [true, false]) {
+        final juego = matchChance(30, 35, 40, mano: nextMano);
+        expect(juego, lessThan(StrategicBot.trailingAt));
+        final bar = StrategicBot.trailingOrdagoBar(
+          juego,
+          Personality.calculador.boldness,
+        );
+        expect(opens(30, 35, bar - 0.005, nextMano: nextMano), isFalse);
+        expect(opens(30, 35, bar + 0.005, nextMano: nextMano), isTrue);
+        expect(opens(15, 35, 0.5, nextMano: nextMano), isTrue);
+      }
+    });
+
+    test('with the rivals further from the target, no desperation', () {
+      for (final nextMano in [true, false]) {
+        expect(opens(25, 29, 0.8, nextMano: nextMano), isFalse);
+        expect(opens(0, 25, 0.8, nextMano: nextMano), isFalse);
+        expect(opens(0, 29, 0.85, nextMano: nextMano), isFalse);
+      }
+    });
+
+    test('level near the end, only a strong lance', () {
+      expect(opens(30, 30, 0.8), isFalse);
+      expect(opens(30, 30, 0.88), isTrue);
+    });
+
+    MatchState opening(String hand, List<int> score, {int target = 40}) =>
+        _playAll(
+          _match(
+            {0: hand, ..._filler},
+            mano: 1,
+            score: score,
+            rules: Rules(target: target),
+          ),
+          [
+            (1, const NoHayMus()),
+            (1, const Paso()),
+            (2, const Paso()),
+            (3, const Paso()),
+          ],
+        );
+
+    for (final (target, desperate, level, early) in [
+      (40, const [15, 35], const [30, 30], const [0, 25]),
+      (30, const [5, 25], const [20, 20], const [0, 15]),
+    ]) {
+      test('to $target, R C 7 4 at grande: órdago at $desperate, none at '
+          '$level or $early', () {
+        expect(
+          _choices(opening('R C 7 4', desperate, target: target), 0),
+          everyElement(isA<Ordago>()),
+        );
+        for (final score in [level, early]) {
+          expect(
+            _choices(opening('R C 7 4', score, target: target), 0),
+            everyElement(isNot(isA<Ordago>())),
+            reason: '$score',
+          );
+        }
+      });
+    }
+  });
+
   test('plays whole matches with only legal moves', () {
     for (var seed = 0; seed < 12; seed++) {
       final bots = [

@@ -33,21 +33,22 @@ const _rules = {
   'sin señas': Rules(senas: false),
 };
 
-/// Recorded from master at 96a9318. A change here means the bots decide
+/// Recorded with #133 (the trailing pair órdagos in desperation, and
+/// `matchChance` refitted). A change here means the bots decide
 /// differently for the same seeds: a bot change, to be measured as one.
 const _pinned = {
-  'prudente, 8 reyes, 40': 2769563325,
-  'prudente, 4 reyes, 30': 4229406875,
-  'prudente, sin señas': 939543363,
-  'temeraria, 8 reyes, 40': 3261289152,
-  'temeraria, 4 reyes, 30': 3246905830,
-  'temeraria, sin señas': 1346453288,
-  'calculador, 8 reyes, 40': 253782273,
-  'calculador, 4 reyes, 30': 274500196,
-  'calculador, sin señas': 2183049157,
-  'farolero, 8 reyes, 40': 746092751,
-  'farolero, 4 reyes, 30': 4074116370,
-  'farolero, sin señas': 202500940,
+  'prudente, 8 reyes, 40': 1310498015,
+  'prudente, 4 reyes, 30': 1906410318,
+  'prudente, sin señas': 1361956884,
+  'temeraria, 8 reyes, 40': 1474980657,
+  'temeraria, 4 reyes, 30': 1880756475,
+  'temeraria, sin señas': 920104315,
+  'calculador, 8 reyes, 40': 2513913307,
+  'calculador, 4 reyes, 30': 1951375685,
+  'calculador, sin señas': 203271629,
+  'farolero, 8 reyes, 40': 3521130473,
+  'farolero, 4 reyes, 30': 4028726662,
+  'farolero, sin señas': 1488482440,
 };
 
 void main() {

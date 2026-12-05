@@ -58,6 +58,11 @@ final class StrategicBot implements Bot {
   static const clearAccept = 0.6;
   static const clearOrdago = 0.1;
 
+  /// An órdago from a pair with something to lose comes with a strong hand:
+  /// the read of whoever answers it drops by this much. A pair
+  /// [inDesperation] throws it with far less, and its órdago says nothing.
+  static const ordagoSignal = 0.3;
+
   /// Envites a team says at most in a lance: the first and one raise.
   /// After that it only accepts, refuses or goes to órdago.
   static const maxEnvites = 2;
@@ -81,6 +86,18 @@ final class StrategicBot implements Bot {
   /// with [matchChance] of winning the juego.
   static double trailingOrdagoBar(double matchChance, double boldness) =>
       matchChance + trailingMargin - 0.15 * boldness;
+
+  /// Whether a pair at [us] against [them], mano of the next hand or not
+  /// ([nextMano]), is in desperation: its chance of winning the juego below
+  /// [trailingAt], with the rivals within 10 of the target.
+  static bool inDesperation({
+    required int us,
+    required int them,
+    required int target,
+    required bool nextMano,
+  }) =>
+      matchChance(us, them, target, mano: nextMano) < trailingAt &&
+      them >= target - 10;
 
   /// The lance read a leading pair needs to open with an órdago, with
   /// [matchChance] of winning the juego: never less than anyone near the end
@@ -111,8 +128,7 @@ final class StrategicBot implements Bot {
     final strongNearTheEnd =
         max(us, them) >= target - 10 && chance >= 0.95 - boldness * 0.15;
     final desperate =
-        juego < trailingAt &&
-        them >= target - 10 &&
+        inDesperation(us: us, them: them, target: target, nextMano: nextMano) &&
         chance >= trailingOrdagoBar(juego, boldness);
     return strongNearTheEnd || desperate;
   }
@@ -207,8 +223,17 @@ final class StrategicBot implements Bot {
       if (_ourNoQuieroLoses(view, envite)) {
         return const Quiero();
       }
+      final throwerDesperate = inDesperation(
+        us: view.score[1 - team],
+        them: view.score[team],
+        target: view.rules.target,
+        nextMano: teamOf(view.mano) == team,
+      );
+      final credibleRead = throwerDesperate
+          ? read
+          : max(0.0, read - ordagoSignal);
       final refusing = nextHandChance(view, give: envite.noQuieroPoints);
-      return read > refusing + (partnerAnswers ? clearOrdago : 0)
+      return credibleRead > refusing + (partnerAnswers ? clearOrdago : 0)
           ? const Quiero()
           : const NoQuiero();
     }

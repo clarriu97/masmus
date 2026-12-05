@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # A credible órdago says what the thrower holds (#135)
 
@@ -300,6 +300,46 @@ static const ordagoSignal = 0.3;
 2. «Desperate» is exactly #133's condition, seen from the thrower; a
    person who órdagos in desperation is read the same way.
 3. Only El Calculador was measured head to head.
+
+## Result
+
+Measured by `just bot-issue` against `ref@master` (`be8051c`), 20,000
+matches per run, the same seeds as above.
+
+- **`matchChance` refitted once and stable.** With the old constants
+  the strict drift check fails at 40, deciles 1, 2, 7 and 8 (decile 1
+  predicts 0.152 and 0.171 happens, tolerance 0.010); at 30 it passes.
+  Refitted: 40, a 0.704 (0.698–0.710), m 0.100 (0.055–0.144); 30, a
+  0.697 (0.690–0.705), m 0.105 (0.059–0.150). Refitted again with those
+  in the bot: 40, a 0.704 (0.698–0.711), m 0.097; 30, a 0.698
+  (0.690–0.706), m 0.095, inside the intervals. The strict drift check
+  passes at every decile, to 40 and to 30.
+- **Against the previous bot**: to 40, 51.8 % (51.6–52.0), 8.27 hands;
+  to 30, 52.4 % (52.1–52.6), 6.10 hands.
+- **Against `HeuristicBot`**: 65.4 % (64.8–66.0), the previous bot
+  65.6 % (65.0–66.2), within noise; 8.05 hands both.
+- **Mirror matches**: 8.35 hands against 8.18; ended by the count 57.3 %
+  against 41.8 %, by an accepted órdago 42.7 % against 58.2 %.
+  Acceptance by the answering pair's lead: ≤ −15 28.5 % (69.4 %);
+  −14…−5 20.0 % (49.1 %); −4…4 9.5 % (21.4 %); 5…14 5.6 % (5.4 %); ≥ 15
+  2.3 % (2.0 %). Openings with an órdago: ≤ −15 78.8 % (80.0 %); −14…−5
+  60.1 % (62.3 %).
+- **Exploits** against the new bot: every opening 16.0 % (15.5–16.6);
+  lead within ±4 34.3 % (33.8–34.9); the same near the end 48.5 %
+  (48.2–48.9); read ≥ 0.6 40.4 % (39.8–40.9); ≥ 0.72 43.2 % (42.7–43.8);
+  ≥ 0.8 45.0 % (44.5–45.6); ≥ 0.9 49.4 % (48.9–49.8); #133 with margin
+  0.0 50.5 % (50.3–50.8) and −0.1 50.8 % (50.6–51.0), the margin's
+  style choice.
+- **Tests**: the canonical decisions; the personality orderings and
+  «each beats `RandomBot`» pass; 9 of 12 pinned decisions and both
+  pinned measurements re-recorded. `match_chance_test`'s measured
+  35–30 moves from 0.74 to 0.71, and #132's test of the leader's bar at
+  35–25 now checks it is above 0.875 (0.882 with the flatter curve).
+- **Deviations**: `inDesperation(us:, them:, target:, nextMano:)`
+  instead of `throwerIsDesperate(view)`, shared with `opensWithOrdago`.
+  The canonical hands: `R C 7 5` (read 0.54) at 0–0 and `R R 7 5` (0.84)
+  at 30–25 refuse; `R R R 5` and `R R R R` accept; `R R R 5` against a
+  desperate thrower at 35–15 (and 25–5 to 30) accepts.
 
 ## Decisions of the owner (2026-12-05)
 

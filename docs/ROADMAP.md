@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #147 #151 done) | #129 … #142, #147, #151 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #147 #151 done) | #129 … #142, #147, #151 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,43 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-05 · A credible órdago says what the thrower holds (#135).**
+  The issue said the bots refuse almost every órdago at level scores.
+  Measured on `master`, they were exploitable the other way round: they
+  accepted órdagos thrown with a strong hand on a read that ignored the
+  órdago, so a bot that órdagos with a lance read ≥ 0.72 at any score won
+  62.9 % (62.3–63.5) against them; bluffed órdagos already lost (29.5 %).
+  Now, answering an órdago from a pair not in desperation
+  (`StrategicBot.inDesperation`, #133's condition from the thrower's
+  side), the read drops by `ordagoSignal` 0.3; a desperate pair's órdago
+  is answered as before. The owner chose 0.3 (0.4 leaves a bluff near
+  the end winning 50.5 %), kept #133's margin at 0.2, and accepted fewer
+  matches ending in an órdago. Spec:
+  `docs/specs/2026-12-04-credible-ordago.md`.
+  - **Measured** against the bot before (`ref@master`), 20,000 matches
+    each, same deals, with the refitted constants: 51.8 % (51.6–52.0) to
+    40 and 52.4 % (52.1–52.6) to 30; against `HeuristicBot` 65.4 %
+    (64.8–66.0), the bot before 65.6 % (65.0–66.2).
+  - **Exploits** against the new bot (prototypes, not committed), 20,000
+    matches each: órdago with a lance read ≥ 0.6 40.4 % (39.8–40.9),
+    ≥ 0.72 43.2 % (42.7–43.8), ≥ 0.8 45.0 % (44.5–45.6), ≥ 0.9 49.4 %
+    (48.9–49.8); at every opening 16.0 %; with the lead within ±4 34.3 %,
+    and only near the end 48.5 % (48.2–48.9). #133's rule with a lower
+    margin still wins a little (0.0: 50.5 %, −0.1: 50.8 %): the margin
+    the owner kept.
+  - **Matches** (mirror, to 40): 8.35 hands against 8.18; ended by the
+    count 57.3 % against 41.8 %, by an accepted órdago 42.7 % against
+    58.2 %. The pair behind stops calling the leader's órdagos with hands
+    that lose them: acceptance with the lead −14…−5 20.0 % against
+    49.1 %, ≤ −15 28.5 % against 69.4 %, −4…4 9.5 % against 21.4 %.
+  - **`matchChance` refitted**: 40, a 0.704 (0.698–0.710), m 0.100
+    (0.055–0.144); 30, a 0.697 (0.690–0.705), m 0.105 (0.059–0.150). With
+    the old constants the strict drift check failed at 40 (deciles 1, 2,
+    7 and 8); with the new ones it passes at every decile, to 40 and to
+    30, and a second refit lands inside both intervals.
+  - **Pins** re-recorded: 9 of 12 pinned decisions and both pinned
+    measurements move.
 
 - **2026-12-04 · The trailing pair órdagos in desperation (#133).** With
   the rivals within 10 of the target and its chance of the juego below

@@ -33,21 +33,22 @@ const _rules = {
   'sin señas': Rules(senas: false),
 };
 
-/// Recorded with #133 (the trailing pair órdagos in desperation, and
-/// `matchChance` refitted). A change here means the bots decide
-/// differently for the same seeds: a bot change, to be measured as one.
+/// Recorded with #135 (a credible órdago lowers the read of whoever
+/// answers it, and `matchChance` refitted). A change here means the bots
+/// decide differently for the same seeds: a bot change, to be measured as
+/// one.
 const _pinned = {
   'prudente, 8 reyes, 40': 1310498015,
-  'prudente, 4 reyes, 30': 1906410318,
-  'prudente, sin señas': 1361956884,
+  'prudente, 4 reyes, 30': 3348314203,
+  'prudente, sin señas': 4156830078,
   'temeraria, 8 reyes, 40': 1474980657,
-  'temeraria, 4 reyes, 30': 1880756475,
-  'temeraria, sin señas': 920104315,
-  'calculador, 8 reyes, 40': 2513913307,
-  'calculador, 4 reyes, 30': 1951375685,
-  'calculador, sin señas': 203271629,
-  'farolero, 8 reyes, 40': 3521130473,
-  'farolero, 4 reyes, 30': 4028726662,
+  'temeraria, 4 reyes, 30': 779201362,
+  'temeraria, sin señas': 683154267,
+  'calculador, 8 reyes, 40': 2668003440,
+  'calculador, 4 reyes, 30': 4104734252,
+  'calculador, sin señas': 3398586230,
+  'farolero, 8 reyes, 40': 1301364809,
+  'farolero, 4 reyes, 30': 2142678297,
   'farolero, sin señas': 1488482440,
 };
 

@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # Where the tantos come from, and longer matches (#157)
 
@@ -234,21 +234,18 @@ or five), not the bots.
 ## Out of scope (follow-ups)
 
 - **Accepting juego órdagos the thrower wins 97 % of the time**: likely
-  exploitable; its own issue.
+  exploitable; #158.
 - **Mus three times rarer than people give it**: more mus loses (48.7 %)
   and shortens matches as a one-constant change; realism of the mus needs
-  its own look.
+  its own look: #159.
 - **Envite sizes** (#141): every envite is 2. Bigger accepted envites would
   shorten matches; worth measuring with that in mind.
 - **Órdagos by lance** (too many at chica, too few at juego against
   Ludoteka).
 
-## Open questions for the owner
+## Decisions of the owner
 
-1. Is +0.35 hands (8.35 → 8.70 to 40) worth shipping, knowing the rules cap
-   what the bots can do at about 11.7?
-2. 0.18 (stronger against `master`) or 0.20 (8.78 hands, a little weaker
-   against `HeuristicBot`)?
-3. Keep the breakdown in `just mirror` (recommended: it answers this kind
-   of question for every later bot change) or leave it out?
-4. Should the juego órdago acceptance and the rare mus become issues of M6?
+1. Ship it: `betSignal` 0.18, not 0.20.
+2. The breakdown stays in `just mirror`.
+3. The two follow-ups are issues of M6: #158 (juego órdagos) and #159
+   (mus).

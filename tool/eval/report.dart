@@ -2,6 +2,7 @@ import 'package:masmus/bots/arena.dart';
 import 'package:masmus/bots/match_chance.dart';
 import 'package:masmus/bots/match_chance_fit.dart';
 import 'package:masmus/bots/mirror.dart';
+import 'package:masmus/game/hand_value.dart';
 import 'package:masmus/game/match.dart';
 
 String percent(double value) => '${(value * 100).toStringAsFixed(1)} %';
@@ -44,9 +45,26 @@ interval comes from these pairs, not from the matches as if independent.
 Hands per match: ${result.handsPerMatch.toStringAsFixed(2)}.''';
 }
 
-/// Mirror matches: how they end, the órdagos and the openings by lead band.
+/// Mirror matches: how they end, the órdagos and the openings by lead band,
+/// and where the tantos come from.
 String mirrorReport(MirrorTally tally) {
   String share(int count) => percent(count / tally.matches);
+  String perHand(int count, [int? hands]) =>
+      (count / (hands ?? tally.hands)).toStringAsFixed(2);
+  String quantile(double q) {
+    var seen = 0;
+    for (final MapEntry(key: hands, value: count) in tally.lengths.entries) {
+      seen += count;
+      if (seen >= q * tally.matches) {
+        return '$hands';
+      }
+    }
+    return '—';
+  }
+
+  final counted = tally.countedHands;
+  int sum(Iterable<int> values) => values.fold(0, (a, b) => a + b);
+  final ordagoEnds = tally.ends[MatchEnd.ordago.index];
   return '''
 Hands per match: ${(tally.hands / tally.matches).toStringAsFixed(2)}. Matches
 ended by the count ${share(tally.ends[MatchEnd.count.index])}, by a «no
@@ -59,7 +77,23 @@ ${[for (final band in LeadBand.values) '| ${band.label} | ${(tally.thrown[band.i
 
 | Lead of the pair that opens | Openings | Envite | Órdago | Matches ended by its accepted órdago |
 |---|---|---|---|---|
-${[for (final band in LeadBand.values) '| ${band.label} | ${tally.opened[band.index]} | ${_rate(tally.openedEnvite[band.index], tally.opened[band.index])} | ${_rate(tally.openedOrdago[band.index], tally.opened[band.index])} | ${share(tally.endingOrdago[band.index])} |'].join('\n')}''';
+${[for (final band in LeadBand.values) '| ${band.label} | ${tally.opened[band.index]} | ${_rate(tally.openedEnvite[band.index], tally.opened[band.index])} | ${_rate(tally.openedOrdago[band.index], tally.opened[band.index])} | ${share(tally.endingOrdago[band.index])} |'].join('\n')}
+
+Hands per match at the 10, 25, 50, 75 and 90 % of matches: ${[
+    for (final q in [0.1, 0.25, 0.5, 0.75, 0.9]) quantile(q),
+  ].join(' / ')}.
+
+Tantos per hand counted without an accepted órdago ($counted hands), both
+pairs: ${perHand(tally.scored, counted)}.
+
+| Lance | ${[for (final source in TantoSource.values) source.label].join(' | ')} | Total | Envites per hand | Raises per hand |
+|---|${'---|' * (TantoSource.values.length + 3)}
+${[
+    for (final lance in Lance.values) '| ${lance.name} | ${[for (final source in TantoSource.values) perHand(tally.tantos[lance.index][source.index], counted)].join(' | ')} | ${perHand(sum(tally.tantos[lance.index]), counted)} | ${perHand(tally.envites[lance.index])} | ${perHand(tally.raises[lance.index])} |',
+  ].join('\n')}
+
+Rounds of mus per hand: ${perHand(tally.musRounds)}. Matches ended by an
+accepted órdago won by its thrower: ${ordagoEnds == 0 ? '—' : percent(tally.ordagosWonByThrower / ordagoEnds)}.''';
 }
 
 /// The refit of [matchChance] to [target], as `tool/match_chance.dart`

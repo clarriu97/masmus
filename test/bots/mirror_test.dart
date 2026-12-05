@@ -7,6 +7,7 @@ import 'package:masmus/bots/evaluation.dart';
 import 'package:masmus/bots/heuristic_bot.dart';
 import 'package:masmus/bots/mirror.dart';
 import 'package:masmus/bots/strategic_bot.dart';
+import 'package:masmus/game/hand_value.dart';
 import 'package:masmus/game/match.dart';
 import 'package:masmus/game/rules.dart';
 
@@ -84,6 +85,44 @@ void main() {
         tally.endingOrdago.fold(0, (sum, n) => sum + n),
         tally.ends[MatchEnd.ordago.index],
       );
+    });
+
+    test(
+      'break the tantos of every counted hand down to the points scored',
+      () {
+        final sources = [
+          for (final lance in tally.tantos) ...lance,
+        ].fold(0, (sum, n) => sum + n);
+        expect(tally.countedHands, greaterThan(0));
+        expect(sources, tally.scored);
+        expect(tally.scored, greaterThan(tally.countedHands * 2));
+      },
+    );
+
+    test('count every match once by its length', () {
+      expect(tally.lengths.values.fold(0, (sum, n) => sum + n), tally.matches);
+      expect(
+        tally.lengths.entries.fold(0, (sum, e) => sum + e.key * e.value),
+        tally.hands,
+      );
+    });
+
+    test('never raise more lances than they open with an envite', () {
+      for (final lance in Lance.values) {
+        expect(
+          tally.raises[lance.index],
+          lessThanOrEqualTo(tally.envites[lance.index] * 3),
+        );
+      }
+      expect(tally.envites.fold(0, (sum, n) => sum + n), greaterThan(0));
+    });
+
+    test('count who won each accepted órdago that ended a match', () {
+      expect(
+        tally.ordagosWonByThrower,
+        lessThanOrEqualTo(tally.ends[MatchEnd.ordago.index]),
+      );
+      expect(tally.musRounds, greaterThanOrEqualTo(0));
     });
 
     test('give the same numbers in chunks on any number of workers', () async {

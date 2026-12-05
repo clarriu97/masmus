@@ -935,6 +935,99 @@ void main() {
     }
   });
 
+  group('a credible órdago says what the thrower holds (#135)', () {
+    MatchState lastToAnswer(String hand, List<int> score, {int target = 40}) =>
+        _playAll(
+          _match(
+            {0: hand, ..._filler},
+            mano: 1,
+            score: score,
+            rules: Rules(target: target),
+          ),
+          [(1, const NoHayMus()), (1, const Ordago()), (2, const NoQuiero())],
+        );
+
+    test('a pair is in desperation below a chance of the juego of 0.3, with '
+        'the rivals within 10 of the target', () {
+      bool desperate(int us, int them, {int target = 40}) => [
+        for (final nextMano in [true, false])
+          StrategicBot.inDesperation(
+            us: us,
+            them: them,
+            target: target,
+            nextMano: nextMano,
+          ),
+      ].every((it) => it);
+      expect(desperate(15, 35), isTrue);
+      expect(desperate(30, 30), isFalse);
+      expect(desperate(0, 25), isFalse);
+      expect(desperate(5, 25, target: 30), isTrue);
+      expect(desperate(20, 20, target: 30), isFalse);
+      expect(desperate(0, 15, target: 30), isFalse);
+      for (final nextMano in [true, false]) {
+        for (var us = 0; us < 40; us++) {
+          for (var them = 0; them < 40; them++) {
+            expect(
+              StrategicBot.inDesperation(
+                us: us,
+                them: them,
+                target: 40,
+                nextMano: nextMano,
+              ),
+              matchChance(us, them, 40, mano: nextMano) <
+                      StrategicBot.trailingAt &&
+                  them >= 30,
+              reason: '$us–$them',
+            );
+          }
+        }
+      }
+    });
+
+    test('at level scores, a hand read a little above what refusing leaves '
+        'refuses: the órdago says the thrower holds more', () {
+      expect(
+        _choices(lastToAnswer('R C 7 5', const [0, 0]), 0),
+        everyElement(isA<NoQuiero>()),
+      );
+      expect(
+        _choices(lastToAnswer('R R 7 5', const [30, 25]), 0),
+        everyElement(isA<NoQuiero>()),
+      );
+    });
+
+    test('a strong hand still accepts it', () {
+      expect(
+        _choices(lastToAnswer('R R R 5', const [0, 0]), 0),
+        everyElement(isA<Quiero>()),
+      );
+      expect(
+        _choices(lastToAnswer('R R R R', const [30, 25]), 0),
+        everyElement(isA<Quiero>()),
+      );
+    });
+
+    test('an órdago in desperation is answered on the read alone', () {
+      for (final (score, target) in [
+        (const [35, 15], 40),
+        (const [25, 5], 30),
+      ]) {
+        expect(
+          _choices(lastToAnswer('R R R 5', score, target: target), 0),
+          everyElement(isA<Quiero>()),
+          reason: '$score to $target',
+        );
+      }
+    });
+
+    test('a refusal that hands the rivals the match is never said', () {
+      expect(
+        _choices(lastToAnswer('4 5 6 7', const [10, 39]), 0),
+        everyElement(isA<Quiero>()),
+      );
+    });
+  });
+
   test('plays whole matches with only legal moves', () {
     for (var seed = 0; seed < 12; seed++) {
       final bots = [

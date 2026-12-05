@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # A credible órdago says what the thrower holds (#135)
 
@@ -107,8 +107,9 @@ noQuieroPoints) + (partnerAnswers ? clearOrdago : 0)`.
   the lance, `raiseSignal`, `partnerSignal`. The órdago itself still adds
   no `betSignal`; `ordagoSignal` replaces it.
 - `ordagoSignal` is a named static with a doc comment, like `betSignal`.
-  `throwerIsDesperate(view)` is a pure static, so the unit tests and the
-  mirror's probe share it with `opensWithOrdago`'s own condition.
+  `inDesperation(us:, them:, target:, nextMano:)` is a pure static:
+  `opensWithOrdago` asks it from the opener's side, `_answer` from the
+  thrower's, and the unit tests check it.
 - Boldness does not enter, as in #131. Personalities stay numbers.
 - Opening is untouched: the bots throw the same órdagos as today.
 
@@ -221,7 +222,7 @@ answering, `_choices` over seeds 0–4):
    read where today accepts → quiero, as today.
 4. **The forced quiero stays**: a no quiero that takes the rivals to the
    target is never said, whatever the read.
-5. **`throwerIsDesperate`**, exact: 15–35 yes; 30–30 no; 0–25 no (the
+5. **`inDesperation`**, exact: 15–35 yes; 30–30 no; 0–25 no (the
    answerer far from the target); at 30 the matching scores.
 
 ## What must not regress
@@ -259,9 +260,8 @@ tool/ci.sh all           # on the pushed head, for local-e2e
 
 ## Project structure
 
-- `lib/bots/strategic_bot.dart`: `ordagoSignal`, `throwerIsDesperate`,
-  the órdago branch of `_answer`; `opensWithOrdago` uses
-  `throwerIsDesperate`'s condition from its own side.
+- `lib/bots/strategic_bot.dart`: `ordagoSignal`, `inDesperation`, the
+  órdago branch of `_answer`; `opensWithOrdago` uses `inDesperation`.
 - `test/bots/strategic_bot_test.dart`, the pins.
 - `docs/ROADMAP.md`: the decision with these measurements.
 
@@ -301,11 +301,13 @@ static const ordagoSignal = 0.3;
    person who órdagos in desperation is read the same way.
 3. Only El Calculador was measured head to head.
 
+## Decisions of the owner (2026-12-05)
+
+1. **`ordagoSignal` 0.3.**
+2. **#133's margin stays at 0.2.**
+3. **Fewer matches ending in an accepted órdago, and longer matches, are
+   fine.**
+
 ## Open questions for the owner
 
-1. **`ordagoSignal` 0.3?** (0.4 wins 0.2 points more and leaves a small
-   bluffing hole.)
-2. **Keep #133's margin at 0.2?** (0.1 wins 0.4 points more with the fix,
-   as before.)
-3. **Matches end by an accepted órdago less** (42 % against 58 %), more by
-   the count, and last 8.37 hands against 8.18: fine?
+None.

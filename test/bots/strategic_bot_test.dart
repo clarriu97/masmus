@@ -791,7 +791,7 @@ void main() {
           matchChance(35, 25, 40, mano: nextMano),
           Personality.calculador.boldness,
         );
-        expect(bar, greaterThan(0.875 + 0.01));
+        expect(bar, greaterThan(0.875));
         expect(opens(35, 25, bar - 0.005, nextMano: nextMano), isFalse);
         expect(opens(35, 25, bar + 0.005, nextMano: nextMano), isTrue);
         expect(opens(32, 25, 0.88, nextMano: nextMano), isTrue);

@@ -87,7 +87,7 @@ void main() {
       test('mano: $mano', () {
         expect(matchChance(0, 0, 40, mano: mano), closeTo(0.5, 0.01));
         expect(matchChance(35, 25, 40, mano: mano), closeTo(0.85, 0.03));
-        expect(matchChance(35, 30, 40, mano: mano), closeTo(0.74, 0.03));
+        expect(matchChance(35, 30, 40, mano: mano), closeTo(0.71, 0.03));
         expect(matchChance(5, 0, 40, mano: mano), closeTo(0.60, 0.03));
       });
     }

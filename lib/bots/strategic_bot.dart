@@ -35,7 +35,9 @@ final class StrategicBot implements Bot {
 
   /// How much a rival's envite says about their hand: the chance of winning
   /// is discounted by this much for every envite of theirs in the lance.
-  static const betSignal = 0.12;
+  /// Measured against the bot before on the same deals (#157): 0.18 wins the
+  /// most, and accepting fewer envites makes matches longer.
+  static const betSignal = 0.18;
 
   /// A raise over this bot's own envite says more than an envite: the rival
   /// heard it and went further. Its read is discounted by this much more.

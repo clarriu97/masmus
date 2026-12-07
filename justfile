@@ -16,7 +16,7 @@ eval *ARGS: _eval
 arena A B PAIRS="10000" *ARGS: _eval
     build/eval/eval arena {{A}} {{B}} --pairs {{PAIRS}} {{ARGS}}
 
-# BOT in four seats: hands per match, how matches end, órdagos by lead band
+# BOT in four seats: hands per match, how matches end, órdagos by lead band, where the tantos come from
 mirror BOT="strategic" *ARGS: _eval
     build/eval/eval mirror {{BOT}} {{ARGS}}
 

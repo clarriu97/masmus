@@ -21,7 +21,8 @@ Measures the bots on every core and prints a Markdown report.
 
 Runs:
   arena A B          duplicate matches of A against B (--pairs, 10000)
-  mirror BOT         BOT in four seats: hands, ends, órdagos and openings by lead band
+  mirror BOT         BOT in four seats: hands, ends, órdagos and openings by lead band,
+                     where the tantos come from
   refit [BOT]        refit of matchChance's a and m (--matches, 20000)
   drift [BOT]        the strict drift check of match_chance_fit_test.dart,
                      to 40 and 30 unless --target says

@@ -1,7 +1,11 @@
+import 'dart:collection';
 import 'dart:math';
 
+import '../game/event.dart';
+import '../game/hand_value.dart';
 import '../game/match.dart';
 import '../game/move.dart';
+import '../game/outcome.dart';
 import '../game/rules.dart';
 import '../game/table.dart';
 import 'arena.dart';
@@ -38,10 +42,24 @@ enum LeadBand {
   }
 }
 
-/// How a bot plays the end of a match against itself: hands per match, how
-/// matches end, órdagos thrown, answered and accepted by [LeadBand], the
-/// lances each band opened with an envite or an órdago, and the band of
-/// whoever threw the órdago that ended a match.
+/// Where the tantos of a lance come from at the count (R-REC-2 to R-REC-5).
+enum TantoSource {
+  enPaso('En paso'),
+  querido('Querido'),
+  noQuiero('«No quiero»'),
+  combinations('Pares, juego, punto');
+
+  const TantoSource(this.label);
+
+  final String label;
+}
+
+/// How a bot plays a match against itself: hands per match and how matches
+/// end; órdagos thrown, answered and accepted by [LeadBand], the lances each
+/// band opened with an envite or an órdago, and the band of whoever threw
+/// the órdago that ended a match; and where the tantos come from: in every
+/// hand counted without an accepted órdago, the tantos of each lance by
+/// [TantoSource], with the envites, raises and rounds of mus of every hand.
 final class MirrorTally {
   var matches = 0;
   var hands = 0;
@@ -53,6 +71,30 @@ final class MirrorTally {
   final openedEnvite = List.filled(LeadBand.values.length, 0);
   final openedOrdago = List.filled(LeadBand.values.length, 0);
   final endingOrdago = List.filled(LeadBand.values.length, 0);
+
+  /// Matches by their number of hands.
+  final lengths = SplayTreeMap<int, int>();
+
+  /// Hands counted without an accepted órdago, and the tantos both pairs
+  /// scored in them, «no quiero» included.
+  var countedHands = 0;
+  var scored = 0;
+
+  /// The tantos of [countedHands], by lance and [TantoSource].
+  final tantos = [
+    for (final _ in Lance.values) List.filled(TantoSource.values.length, 0),
+  ];
+
+  /// Envites that open a lance and raises over them, by lance, in every hand.
+  final envites = List.filled(Lance.values.length, 0);
+  final raises = List.filled(Lance.values.length, 0);
+
+  /// Rounds of discards, in every hand.
+  var musRounds = 0;
+
+  /// Matches ended by an accepted órdago that its thrower won.
+  var ordagosWonByThrower = 0;
+
   int? _lastOrdago;
 
   void add(MirrorTally other) {
@@ -67,11 +109,22 @@ final class MirrorTally {
       (openedEnvite, other.openedEnvite),
       (openedOrdago, other.openedOrdago),
       (endingOrdago, other.endingOrdago),
+      (envites, other.envites),
+      (raises, other.raises),
+      for (final lance in Lance.values)
+        (tantos[lance.index], other.tantos[lance.index]),
     ]) {
       for (var i = 0; i < mine.length; i++) {
         mine[i] += theirs[i];
       }
     }
+    other.lengths.forEach(
+      (hands, count) => lengths[hands] = (lengths[hands] ?? 0) + count,
+    );
+    countedHands += other.countedHands;
+    scored += other.scored;
+    musRounds += other.musRounds;
+    ordagosWonByThrower += other.ordagosWonByThrower;
   }
 
   Map<String, Object?> toJson() => {
@@ -85,12 +138,26 @@ final class MirrorTally {
     'openedEnvite': openedEnvite,
     'openedOrdago': openedOrdago,
     'endingOrdago': endingOrdago,
+    'lengths': {
+      for (final MapEntry(:key, :value) in lengths.entries) '$key': value,
+    },
+    'countedHands': countedHands,
+    'scored': scored,
+    'tantos': tantos,
+    'envites': envites,
+    'raises': raises,
+    'musRounds': musRounds,
+    'ordagosWonByThrower': ordagosWonByThrower,
   };
 
   static MirrorTally fromJson(Map<String, Object?> json) {
     final tally = MirrorTally()
       ..matches = json['matches']! as int
-      ..hands = json['hands']! as int;
+      ..hands = json['hands']! as int
+      ..countedHands = json['countedHands']! as int
+      ..scored = json['scored']! as int
+      ..musRounds = json['musRounds']! as int
+      ..ordagosWonByThrower = json['ordagosWonByThrower']! as int;
     for (final (name, list) in [
       ('ends', tally.ends),
       ('thrown', tally.thrown),
@@ -100,9 +167,17 @@ final class MirrorTally {
       ('openedEnvite', tally.openedEnvite),
       ('openedOrdago', tally.openedOrdago),
       ('endingOrdago', tally.endingOrdago),
+      ('envites', tally.envites),
+      ('raises', tally.raises),
     ]) {
       list.setAll(0, (json[name]! as List<Object?>).cast<int>());
     }
+    for (final (lance, sources) in (json['tantos']! as List<Object?>).indexed) {
+      tally.tantos[lance].setAll(0, (sources! as List<Object?>).cast<int>());
+    }
+    (json['lengths']! as Map<String, Object?>).forEach(
+      (hands, count) => tally.lengths[int.parse(hands)] = count! as int,
+    );
     return tally;
   }
 }
@@ -120,6 +195,7 @@ MirrorTally playMirror({
   for (var i = 0; i < matches; i++) {
     final match = MatchState.start(seed: seed + i, rules: rules);
     var end = MatchEnd.count;
+    var hands = 0;
     playMatch(
       match,
       [
@@ -128,17 +204,69 @@ MirrorTally playMirror({
       ],
       onHand: (hand) {
         tally.hands++;
+        hands++;
         end = hand.end ?? end;
+        _tallyHand(tally, hand);
       },
     );
     tally
       ..matches += 1
-      ..ends[end.index] += 1;
+      ..ends[end.index] += 1
+      ..lengths[hands] = (tally.lengths[hands] ?? 0) + 1;
     if (end == MatchEnd.ordago) {
       tally.endingOrdago[tally._lastOrdago!]++;
     }
   }
   return tally;
+}
+
+/// Adds the hand that [match] holds, finished, to the breakdown of [tally].
+void _tallyHand(MirrorTally tally, MatchState match) {
+  final hand = match.hand;
+  Lance? lance;
+  var envitesInLance = 0;
+  var discards = 0;
+  for (final event in hand.log) {
+    switch (event) {
+      case LanceStarted(lance: final started):
+        lance = started;
+        envitesInLance = 0;
+      case EnvidoSaid():
+        (envitesInLance == 0 ? tally.envites : tally.raises)[lance!.index]++;
+        envitesInLance++;
+      case Discarded():
+        discards++;
+      default:
+    }
+  }
+  tally.musRounds += discards ~/ seats.length;
+  final count = match.count;
+  if (count == null) {
+    return;
+  }
+  if (hand.outcomes.lastOrNull is OrdagoQuerido) {
+    final thrower = hand.log.whereType<OrdagoSaid>().last.seat;
+    if (count.winner == teamOf(thrower)) {
+      tally.ordagosWonByThrower++;
+    }
+    return;
+  }
+  tally
+    ..countedHands += 1
+    ..scored += [
+      for (final team in [0, 1]) count.after[team] - match.score[team],
+    ].fold(0, (sum, n) => sum + n);
+  for (final lance in count.lances) {
+    final sources = tally.tantos[lance.outcome.lance.index];
+    sources[TantoSource.noQuiero.index] += lance.paidAtOnce;
+    if (lance.counted) {
+      final staked = lance.outcome is Querido
+          ? TantoSource.querido
+          : TantoSource.enPaso;
+      sources[staked.index] += lance.stake;
+      sources[TantoSource.combinations.index] += lance.combinations;
+    }
+  }
 }
 
 final class _Watched implements Bot {

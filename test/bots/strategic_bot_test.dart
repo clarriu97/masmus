@@ -935,6 +935,25 @@ void main() {
     }
   });
 
+  group('a rival\'s envite says its hand is good (#157)', () {
+    MatchState lastToAnswer(String hand) => _playAll(
+      _match({0: hand, ..._filler}, mano: 1),
+      [(1, const NoHayMus()), (1, const Envido(2)), (2, const NoQuiero())],
+    );
+
+    test('a king and a horse with small cards don\'t pay to see an envite '
+        'at grande', () {
+      expect(
+        _choices(lastToAnswer('R C 5 4'), 0),
+        everyElement(isA<NoQuiero>()),
+      );
+    });
+
+    test('a king, a horse and a seven still do', () {
+      expect(_choices(lastToAnswer('R C 7 5'), 0), everyElement(isA<Quiero>()));
+    });
+  });
+
   group('a credible órdago says what the thrower holds (#135)', () {
     MatchState lastToAnswer(String hand, List<int> score, {int target = 40}) =>
         _playAll(

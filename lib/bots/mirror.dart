@@ -3,7 +3,6 @@ import 'dart:math';
 
 import '../game/event.dart';
 import '../game/hand_value.dart';
-
 import '../game/match.dart';
 import '../game/move.dart';
 import '../game/outcome.dart';
@@ -203,11 +202,11 @@ MirrorTally playMirror({
         for (final seat in seats)
           _Watched(bot(seatRandom(seed + i, seat)), tally),
       ],
-      onHand: (match) {
+      onHand: (hand) {
         tally.hands++;
         hands++;
-        end = match.end ?? end;
-        _tallyHand(tally, match);
+        end = hand.end ?? end;
+        _tallyHand(tally, hand);
       },
     );
     tally

@@ -33,23 +33,23 @@ const _rules = {
   'sin señas': Rules(senas: false),
 };
 
-/// Recorded with #135 (a credible órdago lowers the read of whoever
-/// answers it, and `matchChance` refitted). A change here means the bots
+/// Recorded with #157 (a rival's envite lowers the read by 0.18, and
+/// `matchChance` refitted). A change here means the bots
 /// decide differently for the same seeds: a bot change, to be measured as
 /// one.
 const _pinned = {
-  'prudente, 8 reyes, 40': 1310498015,
-  'prudente, 4 reyes, 30': 3348314203,
-  'prudente, sin señas': 4156830078,
-  'temeraria, 8 reyes, 40': 1474980657,
-  'temeraria, 4 reyes, 30': 779201362,
-  'temeraria, sin señas': 683154267,
-  'calculador, 8 reyes, 40': 2668003440,
-  'calculador, 4 reyes, 30': 4104734252,
-  'calculador, sin señas': 3398586230,
-  'farolero, 8 reyes, 40': 1301364809,
-  'farolero, 4 reyes, 30': 2142678297,
-  'farolero, sin señas': 1488482440,
+  'prudente, 8 reyes, 40': 2022046573,
+  'prudente, 4 reyes, 30': 1930666741,
+  'prudente, sin señas': 471791652,
+  'temeraria, 8 reyes, 40': 2392521422,
+  'temeraria, 4 reyes, 30': 3548154726,
+  'temeraria, sin señas': 3584957162,
+  'calculador, 8 reyes, 40': 1926816700,
+  'calculador, 4 reyes, 30': 4162358707,
+  'calculador, sin señas': 668358336,
+  'farolero, 8 reyes, 40': 509541930,
+  'farolero, 4 reyes, 30': 1353925642,
+  'farolero, sin señas': 85941373,
 };
 
 void main() {

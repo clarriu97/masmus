@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #147 #151 done) | #129 … #142, #147, #151 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #147 #151 #157 done, #134 closed without a change) | #129 … #142, #147, #151, #157 … #159 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,52 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-07 · Where the tantos come from, and answering envites more
+  carefully (#157).** The owner finds matches of ~8 hands far too short.
+  Measured first: the engine counts right (6.17 tantos a hand with no mus
+  and every lance en paso, as an independent count of `docs/RULES.md`
+  gives), and the rules alone cap a match to 40 at 11.7 hands (8.7 to 30)
+  with nobody betting or giving mus. The bots add about 2.1 tantos a hand,
+  mostly accepted envites; órdagos don't shorten matches (bots that never
+  throw one play the same 8.35 hands). Against Ludoteka's rated games the
+  tantos split by lance the same way, but people decide 86 % of juegos by
+  an órdago and give mus 0.34 times a hand. Now `StrategicBot.betSignal`,
+  what a rival's envite tells about its hand, is 0.18 instead of 0.12: the
+  bots accept fewer envites. The owner chose 0.18 over 0.20 (8.78 hands,
+  a little weaker against `HeuristicBot`), kept the breakdown in `just
+  mirror`, and opened #158 (órdagos at juego, which the thrower wins 97 %
+  of the time when accepted) and #159 (mus a third as often as people).
+  Spec: `docs/specs/2026-12-05-match-length.md`.
+  - **Measured** against the bot before (`ref@master`), 20,000 matches
+    each, same deals: 50.7 % (50.4–51.1) to 40 and 50.4 % (50.1–50.7) to
+    30; against `HeuristicBot` 65.0 % (64.4–65.6), the bot before 65.4 %
+    (64.8–66.0).
+  - **Matches** (mirror): 8.70 hands against 8.35 to 40 (half of them 9
+    or more, against 8), 6.44 against 6.20 to 30; 7.95 tantos a hand
+    against 8.27. Ended by an accepted órdago 43.9 % against 42.7 %.
+  - **`just mirror`** now says where the tantos come from: hands per match
+    by quantile, tantos per hand by lance and source (en paso, querido,
+    «no quiero», pares, juego and punto), envites and raises per lance, mus
+    per hand, and who won the órdagos that ended matches.
+  - **`matchChance` refitted**: 40, a 0.721 (0.715–0.728), m 0.113
+    (0.070–0.157); 30, a 0.705 (0.697–0.713), m 0.099 (0.054–0.144); a
+    second refit lands inside both intervals. The strict drift check passes
+    at 40; at 30 it fails at deciles 0 and 9 by 0.001 beyond the tolerance
+    (0.075 predicted against 0.058, 0.925 against 0.942): the logistic
+    form doesn't fit the tails to 30, as after #132. The default run passes.
+  - **Pins** re-recorded: every pinned decision and both pinned
+    measurements move.
+
+- **2026-12-05 · #134 measured and closed without a change.** Bots that
+  know the tantos already secured and the order of the count: re-measured
+  after #131–#135 and #151, the situation is real but cheap. 4.0 % of
+  matches end in a count the loser would also have gone out in, the pair
+  already going out loses 0.8 % of matches by it, and a bot can seldom
+  tell (sure of going out in 45 % of the decisions where it is). The
+  issue's rule wins 49.9 % against `ref@master`; the best variant 50.3 %.
+  The numbers are in the closing comment of #134; the draft spec stays on
+  `feat/134-secured-tantos`.
 
 - **2026-12-05 · A credible órdago says what the thrower holds (#135).**
   The issue said the bots refuse almost every órdago at level scores.

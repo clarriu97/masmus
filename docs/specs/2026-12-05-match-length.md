@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # Where the tantos come from, and longer matches (#157)
 
@@ -249,3 +249,14 @@ or five), not the bots.
 2. The breakdown stays in `just mirror`.
 3. The two follow-ups are issues of M6: #158 (juego órdagos) and #159
    (mus).
+
+## Implemented
+
+Measured with the implementation (`just bot-issue`, 20,000 matches a run,
+`matchChance` refitted): 50.7 % (50.4–51.1) against `ref@master` to 40,
+50.4 % (50.1–50.7) to 30, 65.0 % (64.4–65.6) against `HeuristicBot`; mirror
+matches of 8.70 hands to 40 and 6.44 to 30. The refit: 40, a 0.721, m
+0.113; 30, a 0.705, m 0.099. The strict drift check passes at 40 and fails
+at 30 at deciles 0 and 9 by 0.001 beyond its tolerance, with a second refit
+inside the intervals: the logistic form misses the tails to 30, as after
+#132. Every pinned decision and both pinned measurements were re-recorded.

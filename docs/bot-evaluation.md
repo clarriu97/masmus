@@ -434,3 +434,13 @@ with one per seat; half-widths of the 95 % interval in points:
   split).
 - **Against `HeuristicBot` and random** the bots are too different to share
   much: their intervals barely move.
+
+## Where the tantos come from (#157)
+
+`just mirror` ends with a breakdown of the matches it plays: hands per
+match by quantile, the tantos of every hand counted without an accepted
+órdago by lance and source (en paso, querido, «no quiero», pares, juego
+and punto), envites and raises per lance, rounds of mus per hand, and how
+often the thrower won the órdago that ended a match. Its sources add up to
+the scores (`test/bots/mirror_test.dart`). What it showed, and the
+comparison with real play: `docs/specs/2026-12-05-match-length.md`.

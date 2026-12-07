@@ -1,9 +1,11 @@
 import 'dart:math';
 
 import '../game/cards.dart';
+import '../game/event.dart';
 import '../game/hand_value.dart';
 import '../game/move.dart';
 import '../game/rules.dart';
+import '../game/table.dart';
 import 'bot.dart';
 
 /// How a bot likes to play. The same bot plays every personality; only
@@ -65,10 +67,23 @@ final class HeuristicBot implements Bot {
     final threshold = 0.75 - personality.boldness * 0.35;
     if (strength > threshold + 0.2 &&
         personality.boldness > 0.5 &&
-        legal.contains(MoveKind.envido)) {
+        legal.contains(MoveKind.envido) &&
+        _teamEnvites(view) < maxEnvites) {
       return const Envido(minEnvido);
     }
     return strength > threshold ? const Quiero() : const NoQuiero();
+  }
+
+  /// Envites a team says at most in a lance: the first and one raise.
+  static const maxEnvites = 2;
+
+  int _teamEnvites(SeatView view) {
+    final start = view.log.lastIndexWhere((event) => event is LanceStarted);
+    return view.log
+        .skip(start + 1)
+        .whereType<EnvidoSaid>()
+        .where((event) => teamOf(event.seat) == teamOf(view.seat))
+        .length;
   }
 
   bool _cutsMus(HandValue value, {required bool isMano}) =>

@@ -260,9 +260,10 @@ or right after; business model; languages at launch; license.
     seat in the arena and an interval from the duplicate pairs (both done
     in #151), a partial shuffle and direct dealing
     of hands that agree (~2.5–3× more), stopping a read once it is clear.
-    `HeuristicBot` with boldness above 0.5 (La Temeraria, El Farolero) can
-    raise forever against itself: it has no limit on envites (#75 gave
-    `StrategicBot` one).
+    `HeuristicBot` with boldness above 0.5 (La Temeraria, El Farolero)
+    raised forever against itself; since #156 a team says at most two
+    envites in a lance, as #75 gave `StrategicBot`, and its mirrors end
+    (El Calculador never raises: its decisions and the pins don't move).
 
 - **2026-12-01 · An órdago is answered on the chance of winning the match
   (#131).** Answering an órdago, a bot compared its read of the lance with

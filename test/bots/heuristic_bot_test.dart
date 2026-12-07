@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:masmus/bots/bot.dart';
 import 'package:masmus/bots/heuristic_bot.dart';
 import 'package:masmus/game/cards.dart';
+import 'package:masmus/game/event.dart';
 import 'package:masmus/game/match.dart';
 import 'package:masmus/game/move.dart';
 import 'package:masmus/game/rules.dart';
+import 'package:masmus/game/table.dart';
 
 import '../game/helpers.dart';
 import '../game/scenario.dart';
@@ -135,6 +137,55 @@ void main() {
       expect(_choose(Personality.temeraria, junk, 0), isA<NoQuiero>());
       final kings = _playAll(grande('R R R R', mano: 1), [(1, const Ordago())]);
       expect(_choose(Personality.prudente, kings, 0), isA<Quiero>());
+    });
+  });
+
+  group('a team says at most two envites in a lance (#156)', () {
+    MatchState opened() => _playAll(
+      _match({0: 'R R R C', 1: '3 3 3 S', 2: '1 1 4 5', 3: '2 2 6 7'}, mano: 1),
+      [(1, const NoHayMus()), (1, const Envido(2))],
+    );
+
+    List<int> envitesByTeam(MatchState match) => [
+      for (final team in [0, 1])
+        match.hand.log
+            .whereType<EnvidoSaid>()
+            .where((event) => teamOf(event.seat) == team)
+            .length,
+    ];
+
+    for (final personality in [Personality.temeraria, Personality.farolero]) {
+      test('${personality.name}s with strong hands end the grande', () {
+        var match = opened();
+        for (var moves = 0; ; moves++) {
+          expect(moves, lessThan(20), reason: 'the raises never end');
+          if (match.hand.log.whereType<LanceClosed>().isNotEmpty) {
+            break;
+          }
+          final seat = match.hand.turn!;
+          match = match.play(seat, _choose(personality, match, seat));
+        }
+        expect(envitesByTeam(match), [2, 2]);
+      });
+    }
+
+    test('the first raise is still made', () {
+      final match = _playAll(opened(), [(2, const NoQuiero())]);
+      expect(_choose(Personality.temeraria, match, 0), isA<Envido>());
+    });
+
+    test('after the second envite it only accepts or refuses', () {
+      final limit = _playAll(opened(), [
+        (2, const NoQuiero()),
+        (0, const Envido(2)),
+        (1, const Envido(2)),
+        (2, const NoQuiero()),
+        (0, const Envido(2)),
+      ]);
+      expect(envitesByTeam(limit), [2, 2]);
+      expect(_choose(Personality.temeraria, limit, 1), isA<Quiero>());
+      final partner = limit.play(1, const NoQuiero());
+      expect(_choose(Personality.temeraria, partner, 3), isA<NoQuiero>());
     });
   });
 

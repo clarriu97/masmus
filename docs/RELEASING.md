@@ -33,7 +33,9 @@ status `local-e2e`, and only `tool/ci.sh all` reports it:
 2. Run `tool/ci.sh all`. It runs every check, both release builds and the e2e
    flows on the small and large iPhone simulators and on an Android emulator
    (it starts the first AVD whose name contains `masmus` or `1rm` if none is
-   running, and shuts down whatever it started).
+   running, and shuts down whatever it started). An emulator that isn't
+   booted in 5 minutes (`ANDROID_BOOT_TIMEOUT`) is stopped and the run fails:
+   cold-boot it from Android Studio → Device Manager.
 3. If everything passes **and** there are no uncommitted changes, it records
    the pass for that commit and reports `local-e2e ✓` on GitHub with the
    devices it ran on. If the commit wasn't pushed yet, push it and run

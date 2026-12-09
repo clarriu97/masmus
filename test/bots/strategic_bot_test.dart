@@ -414,19 +414,18 @@ void main() {
       'bluffers about the same', () {
     int bluffs(Personality personality, {required bool rivalCut}) {
       final match = _playAll(
-        _match(
-          {0: '4 5 6 7', 1: 'S C 6 5', 2: '4 5 6 1', 3: 'R R C 1'},
-          mano: 3,
-          rules: const Rules(senas: false),
-        ),
+        _match({
+          0: '4 5 6 7',
+          1: 'S C 6 5',
+          2: '4 5 6 1',
+          3: 'R R C 1',
+        }, rules: const Rules(senas: false)),
         [
-          if (rivalCut)
-            (3, const NoHayMus())
-          else ...[
-            (3, const Mus()),
+          if (rivalCut) ...[
+            (0, const Mus()),
+            (1, const NoHayMus()),
+          ] else
             (0, const NoHayMus()),
-          ],
-          (3, const Paso()),
         ],
       );
       expect(match.hand.turn, 0);
@@ -918,15 +917,15 @@ void main() {
       (40, const [15, 35], const [30, 30], const [0, 25]),
       (30, const [5, 25], const [20, 20], const [0, 15]),
     ]) {
-      test('to $target, R C 7 4 at grande: órdago at $desperate, none at '
+      test('to $target, R S 6 4 at grande: órdago at $desperate, none at '
           '$level or $early', () {
         expect(
-          _choices(opening('R C 7 4', desperate, target: target), 0),
+          _choices(opening('R S 6 4', desperate, target: target), 0),
           everyElement(isA<Ordago>()),
         );
         for (final score in [level, early]) {
           expect(
-            _choices(opening('R C 7 4', score, target: target), 0),
+            _choices(opening('R S 6 4', score, target: target), 0),
             everyElement(isNot(isA<Ordago>())),
             reason: '$score',
           );
@@ -951,6 +950,31 @@ void main() {
 
     test('a king, a horse and a seven still do', () {
       expect(_choices(lastToAnswer('R C 7 5'), 0), everyElement(isA<Quiero>()));
+    });
+  });
+
+  group('the pasos before say the hand is good (#138)', () {
+    MatchState postreAfterThreePasos(String hand) =>
+        _playAll(_match({0: hand, ..._filler}, mano: 1), [
+          (1, const NoHayMus()),
+          (1, const Paso()),
+          (2, const Paso()),
+          (3, const Paso()),
+        ]);
+
+    test('after three pasos at the grande, the postre opens with a king and '
+        'a horse', () {
+      expect(
+        _choices(postreAfterThreePasos('R C 6 4'), 0),
+        everyElement(isA<Envido>()),
+      );
+    });
+
+    test('a king with small cards still passes', () {
+      expect(
+        _choices(postreAfterThreePasos('R 7 6 5'), 0),
+        everyElement(isA<Paso>()),
+      );
     });
   });
 

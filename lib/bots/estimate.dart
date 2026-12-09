@@ -9,11 +9,16 @@ import '../game/senas.dart';
 import '../game/table.dart';
 import 'bot.dart';
 
+/// What a player said in a lance that tells about its hand there.
+enum Said { paso, envite }
+
 /// What a seat can work out about the other hands from what it sees: the
 /// cards that aren't in its hand, who has said they have pares or juego
-/// this hand, and who cut the mus. Estimates deal the other hands at random
-/// from the unseen cards, keeping only deals that agree with those
-/// declarations and, mostly, giving whoever cut a hand worth cutting with.
+/// this hand, who cut the mus, and who passed or envidó in the lances
+/// played. Estimates deal the other hands at random from the unseen cards,
+/// keeping only deals that agree with those declarations and, mostly,
+/// giving whoever cut a hand worth cutting with and everyone a hand that
+/// justifies what it said.
 ///
 /// Cards are dealt as indices into [spanishDeck] and hands are valued from
 /// [_HandTables], but every deal draws the same numbers from the [Random] in
@@ -24,6 +29,16 @@ final class Knowledge {
   /// cut: a cut can be a bluff. The mano cuts looser, since ties are its.
   static const cutBluff = 0.25;
   static const manoCutBluff = 0.5;
+
+  /// A paso comes with a hand below the [pasoAt] percentile of its lance,
+  /// among the hands that play it; a hand above it is kept [pasoKeep] of
+  /// the time. An envite comes with a hand at the [enviteAt] percentile or
+  /// above; one below it is kept [enviteKeep] of the time, since it can be a
+  /// bluff. Measured on the bots' own play (#138), not against people.
+  static const pasoAt = 0.8;
+  static const pasoKeep = 0.1;
+  static const enviteAt = 0.7;
+  static const enviteKeep = 0.2;
 
   /// [senas]: whether it reads what the partner told with its señas.
   Knowledge.of(SeatView view, {bool senas = true})
@@ -40,6 +55,7 @@ final class Knowledge {
           (event.seat, event.lance): event.has,
       },
       cutter = view.log.whereType<NoHayMusSaid>().firstOrNull?.seat,
+      said = _saidBy(view),
       partnerSenas = senas ? view.partnerSenas : null,
       senaMoment = view.senaMoment,
       _tables = _HandTables.of(view.rules.kings) {
@@ -56,6 +72,11 @@ final class Knowledge {
         _ => null,
       };
       declaredIn?[other] = has ? 1 : 0;
+    }
+    for (final MapEntry(key: other, value: moves) in said.entries) {
+      _said[other] = [
+        for (final (lance, what) in moves) (_tables.percentile[lance]!, what),
+      ];
     }
     final told = partnerSenas;
     if (told != null) {
@@ -74,6 +95,33 @@ final class Knowledge {
   /// Who said «no hay mus» this hand, if anyone has.
   final int? cutter;
 
+  /// What each other seat said in the lances already played (pasos and
+  /// envites, an órdago being one) and its pasos earlier in the lance being
+  /// played. The envites of this lance are left to whoever answers them.
+  final Map<int, List<(Lance, Said)>> said;
+
+  static Map<int, List<(Lance, Said)>> _saidBy(SeatView view) {
+    final said = {
+      for (final other in seats)
+        if (other != view.seat) other: <(Lance, Said)>[],
+    };
+    final start = view.log.lastIndexWhere((event) => event is LanceStarted);
+    Lance? lance;
+    for (final (i, event) in view.log.indexed) {
+      switch (event) {
+        case LanceStarted(lance: final started):
+          lance = started;
+        case PasoSaid(:final seat) when seat != view.seat:
+          said[seat]!.add((lance!, Said.paso));
+        case EnvidoSaid(:final seat) || OrdagoSaid(:final seat)
+            when seat != view.seat && i < start:
+          said[seat]!.add((lance!, Said.envite));
+        default:
+      }
+    }
+    return said;
+  }
+
   /// What the partner told with its señas, if it has made them: its hand is
   /// dealt only among those that make the same ones.
   final List<Sena>? partnerSenas;
@@ -89,6 +137,9 @@ final class Knowledge {
   final _declaredJuego = Int32List(4)..fillRange(0, 4, -1);
   int? _partnerSenas;
   var _senaMoment = 0;
+
+  /// [said] as the percentile table of each lance and what was said there.
+  final _said = List<List<(Float32List, Said)>>.filled(4, const []);
 
   /// The unseen cards as they are being dealt: each seat's hand is the four
   /// cards from its [_dealtAt].
@@ -165,11 +216,28 @@ final class Knowledge {
           (other != cutter ||
               _tables.cutWorthy[key] == 1 ||
               random.nextDouble() <
-                  (other == mano ? manoCutBluff : cutBluff))) {
+                  (other == mano ? manoCutBluff : cutBluff)) &&
+          _justifies(other, key, random)) {
         break;
       }
     }
     return key;
+  }
+
+  /// Whether a deal of [key] is kept for [other] by what it said: always
+  /// when its hand justifies all of it, and otherwise with the product of
+  /// the chances of keeping each thing it doesn't.
+  bool _justifies(int other, int key, Random random) {
+    var keep = 1.0;
+    for (final (percentile, what) in _said[other]) {
+      final at = percentile[key];
+      if (what == Said.paso && at > pasoAt) {
+        keep *= pasoKeep;
+      } else if (what == Said.envite && at < enviteAt) {
+        keep *= enviteKeep;
+      }
+    }
+    return keep >= 1 || random.nextDouble() < keep;
   }
 
   bool _matchesSenas(int key) {
@@ -309,6 +377,21 @@ final class Knowledge {
   }
 }
 
+/// The share of hands [cards] beats in [lance], ties counting half, among
+/// the hands that play it; null if it doesn't play it.
+double? lancePercentile(
+  Lance lance,
+  List<PlayingCard> cards, {
+  Kings kings = Kings.eight,
+}) {
+  final tables = _HandTables.of(kings);
+  final at =
+      tables.percentile[lance]![tables.keyOf([
+        for (final card in cards) deckIndex(card),
+      ], 0)];
+  return at < 0 ? null : at;
+}
+
 /// The index of [card] in [spanishDeck].
 int deckIndex(PlayingCard card) =>
     card.suit.index * cardNumbers.length + cardNumbers.indexOf(card.number);
@@ -332,6 +415,7 @@ final class _HandTables {
         }
       }
     }
+    _fillPercentiles();
   }
 
   static final _eight = _HandTables(Kings.eight);
@@ -371,6 +455,61 @@ final class _HandTables {
   final paresTantos = Int32List(_size);
   final juegoTantos = Int32List(_size);
   final cutWorthy = Uint8List(_size);
+
+  /// The share of hands a hand beats in each lance, ties counting half,
+  /// among the hands that play it, as dealt from a whole deck; -1 if it
+  /// doesn't play it.
+  final percentile = {
+    for (final lance in Lance.values)
+      lance: Float32List(_size)..fillRange(0, _size, -1),
+  };
+
+  void _fillPercentiles() {
+    final dealt = Int32List(_size);
+    final hand = Int32List(4);
+    for (var a = 0; a < spanishDeck.length; a++) {
+      for (var b = a + 1; b < spanishDeck.length; b++) {
+        for (var c = b + 1; c < spanishDeck.length; c++) {
+          for (var d = c + 1; d < spanishDeck.length; d++) {
+            hand
+              ..[0] = a
+              ..[1] = b
+              ..[2] = c
+              ..[3] = d;
+            dealt[keyOf(hand, 0)]++;
+          }
+        }
+      }
+    }
+    for (final lance in Lance.values) {
+      final strength = this.strength[lance]!;
+      final keys = [
+        for (var key = 0; key < _size; key++)
+          if (dealt[key] > 0 && _plays(lance, key)) key,
+      ]..sort((x, y) => strength[x].compareTo(strength[y]));
+      final total = keys.fold(0, (sum, key) => sum + dealt[key]);
+      var below = 0;
+      for (var i = 0; i < keys.length;) {
+        var j = i;
+        var equal = 0;
+        for (; j < keys.length && strength[keys[j]] == strength[keys[i]]; j++) {
+          equal += dealt[keys[j]];
+        }
+        for (final key in keys.sublist(i, j)) {
+          percentile[lance]![key] = (below + equal / 2) / total;
+        }
+        below += equal;
+        i = j;
+      }
+    }
+  }
+
+  bool _plays(Lance lance, int key) => switch (lance) {
+    Lance.pares => hasPares[key] == 1,
+    Lance.juego => hasJuego[key] == 1,
+    Lance.punto => hasJuego[key] == 0,
+    _ => true,
+  };
   final _senas = Int32List(_moments.length * _size);
 
   int senas(int key, int moment) => _senas[moment * _size + key];

@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #147 #151 #157 done, #134 closed without a change) | #129 … #142, #147, #151, #157 … #159 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #138 #147 #151 #157 done, #134 #136 #137 closed without a change) | #129 … #142, #147, #151, #157 … #159 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,61 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-09 · The deals read the pasos and envites said before (#138).**
+  `Knowledge` only read the declarations, the cut and the señas: a rival
+  who passed at the grande or envidó at the chica changed nothing in the
+  hands a bot estimated with. Now every other seat is dealt, mostly, a hand
+  that justifies its pasos and envites of the lances played and its pasos
+  said earlier in the lance being played: a paso a hand below the 80th
+  percentile of the lance (one above it kept 10 % of the time), an envite
+  one at the 70th or above (one below kept 20 %, a bluff). The envites of
+  the lance being answered stay with `betSignal`, now 0.24 instead of 0.18:
+  the bots that know more open more, and answering more carefully keeps
+  matches as long. **The thresholds come from the bots' own play, not from
+  people**: in mirror matches a paso almost never comes with a hand in the
+  top fifth of its lance, and four envites in five from the top three
+  tenths. The owner chose this (variant C) over reading earlier lances
+  only. Spec: `docs/specs/2026-12-08-earlier-lances.md`.
+  - **Estimates**: the squared error of `winChance` against who won the
+    lance, over every decision of 20,000 mirror matches, drops in every
+    lance: grande 0.151 → 0.142, chica 0.162 → 0.146, pares 0.144 → 0.114,
+    juego 0.156 → 0.135, punto 0.169 → 0.152.
+  - **Measured** against the bot before (`ref@master`), 20,000 matches
+    each, same deals: 52.4 % (52.0–52.8) to 40 and 52.0 % (51.6–52.4) to
+    30, the biggest gain of M6; each personality against its own: El
+    Prudente 52.1 % (51.7–52.5), La Temeraria 52.3 % (51.9–52.8), El
+    Farolero 51.6 % (51.1–52.0). Against `HeuristicBot` 65.2 %
+    (64.5–65.8), the bot before 65.0 % (64.4–65.6).
+  - **Matches** (mirror): 8.74 hands against 8.70 to 40, 6.45 against 6.44
+    to 30; El Prudente 8.73 (8.73), La Temeraria 8.69 (8.59), El Farolero
+    8.60 (8.48). 7.90 tantos a hand against 7.95. Grande and chica go en
+    paso half as often; ended by an accepted órdago 47.8 % against 43.9 %.
+  - **Cost**: an arena takes 20–45 % longer (more deals rejected).
+  - **`matchChance` refitted**: 40, a 0.721, m 0.095 (0.051–0.138); 30, a
+    0.704, m 0.080 (0.035–0.125); a second refit lands inside both
+    intervals. The strict drift check fails at deciles 0 and 9 by about
+    0.001 beyond the tolerance, to 40 and to 30, before and after the
+    refit: the tails the logistic form doesn't fit, as after #157.
+  - **Pins** re-recorded: every pinned decision and both pinned
+    measurements move. #133's test of a desperate órdago uses R-S-6-4:
+    after three pasos, R-C-7-4 now reads strong enough at level scores.
+
+- **2026-12-08 · #137 measured and closed without a change.** The constant
+  tantos of pares and juego in the break-even (2 and 4, 0 at the punto)
+  are always too low, but every bot envite is 2, so the floor of #93 and
+  the partner's margin decide, never the break-even: three fixes played
+  exactly the same matches as `master`. The right break-even goes to
+  #141, where bigger envites make it decide. The draft spec is on
+  `feat/137-break-even-tantos`; the numbers, in the closing comment.
+
+- **2026-12-08 · #136 measured and closed without a change.** The bots cut
+  the mus at the same rate whatever the score, but the pair behind cutting
+  sooner loses (49.8 % against `ref@master`, the issue's rule): every mus
+  is a fresh deal, a chance for whoever needs luck. The leader cutting
+  sooner wins 0.3–0.4 points but gives mus 20 % less often, against what
+  #159 is after; the finding goes there. The draft spec is on
+  `feat/136-trailing-pair-cuts`; the numbers, in the closing comment.
 
 - **2026-12-07 · Where the tantos come from, and answering envites more
   carefully (#157).** The owner finds matches of ~8 hands far too short.

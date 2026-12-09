@@ -1,4 +1,4 @@
-Status: draft
+Status: implemented
 
 # What earlier pasos and envites tell (#138)
 
@@ -100,9 +100,10 @@ probability, so a slow play or a bluff stays possible.
   mus and the discards. The mus estimates (`advantage`) and the discards
   are untouched: no lance has been played yet.
 
-The percentiles and probabilities come from the bots' own play (the
-measurements above); they would describe people less well, and 10 % and
-20 % leave room for that.
+The thresholds and probabilities come from the bots' own play (the
+measurements above), **not from people**: nothing here was measured against
+human players, who slow-play and bluff in their own ways. 10 % and 20 %
+leave room for that.
 
 ## Squared error of the estimate
 
@@ -209,24 +210,27 @@ moved: +0.5–1.2 points, about −0.1 hands per match.
 In `test/bots/estimate_test.dart`, hands built from explicit cards, a
 stacked log, many samples:
 
-1. **A rival's envite at grande makes pares harder**: after a rival envidó
-   at the grande, `winChance(pares)` with a pair of sotas goes down against
-   the same log with that rival passing.
-2. **A rival mano's paso at grande makes the grande easier** for the postre
-   with two kings and a caballo (B): `winChance(grande)` goes up.
-3. **A rival's paso at the chica makes the chica easier** later, at the
-   punto, for a hand of 4-5-6-7: `winChance(punto)` goes up.
-4. **The partner's moves count too**, its own don't: this seat's paso
-   changes nothing.
-5. **Envites of the lance being played are not read** (`betSignal` does):
-   `winChance(grande)` after a rival's grande envite is the one without it.
-6. **A bluff stays possible**: after a rival's envite at the chica, a deal
-   with no low cards for that rival still happens (about 20 % as often).
-7. **The percentile table** agrees with `compareHands` over every pair of
-   hands that play the lance, and is 0.5 on average over all hands.
+1. **What is read**: the other seats' pasos and envites of the lances
+   played and their pasos earlier in this one; never this seat's own
+   moves, answers, or the envites of the lance being played (`betSignal`
+   does).
+2. **A rival's envite at grande makes pares harder**: after a rival envidó
+   at the grande, `winChance(pares)` with a pair of sotas is lower than
+   with that rival passing.
+3. **A rival mano's paso at grande makes it easier** for the postre with a
+   king, a caballo, a seven and a five: `winChance(grande)` goes up.
+4. **A bluff stays possible**: after a rival's envite at the chica, it is
+   still dealt, now and then, a chica below `enviteAt`, less than half as
+   often as with nothing said.
+5. **The percentile table** agrees with `compareHands` on random pairs of
+   hands that play the lance, is 0.5 on average, and is null for a hand
+   that doesn't play it.
 
-In `test/bots/strategic_bot_test.dart`: the postre, after both rivals
-passed the grande, opens it with a hand it passed with before.
+In `test/bots/strategic_bot_test.dart`: the postre, after three pasos at
+the grande, opens it with a king, a caballo, a six and a four (it passed
+with them before) and still passes with a king and small cards. #133's
+test of an órdago in desperation moves from R-C-7-4 to R-S-6-4: after three
+pasos, R-C-7-4 now reads strong enough for an órdago at level scores.
 
 ## Must not regress
 
@@ -279,13 +283,24 @@ Over 20,000 matches, same deals, `just bot-issue` against `master`:
 - Never: ship a variant that loses to `ref@master` on the same deals or
   shortens matches beyond the margin above.
 
-## Open questions for the owner
+## Decisions of the owner
 
-1. **C, A or another?** Recommended: C (both + the pasos of the lance being
-   played, `betSignal` 0.24): +1.6–2.4 points and matches of the same length.
-   A is the issue's exact scope, +0.5–1.2 points and −0.1 hands.
-2. **The pasos of the lance being played** go beyond the issue's «earlier
-   lances»: they are where most of the gain is (grande and juego, where
-   earlier lances say little). Include them? Recommended: yes.
-3. **`betSignal` 0.24**: a second constant in the same change, to keep the
-   length. Recommended: yes, measured together as one bot change.
+1. Implement C: the pasos and envites of the lances played and the pasos
+   said before in the lance being played, with `betSignal` 0.18 → 0.24.
+2. Yes to reading the pasos of the lance being played.
+3. Yes to `betSignal` 0.24 in the same change.
+
+## Implemented
+
+Measured with the implementation (`just bot-issue` against `master`,
+20,000 matches a run, `matchChance` refitted): 52.4 % (52.0–52.8) against
+`ref@master` to 40, 52.0 % (51.6–52.4) to 30, 65.2 % (64.5–65.8) against
+`HeuristicBot` (the bot before 65.0 %); El Prudente 52.1 % (51.7–52.5), La
+Temeraria 52.3 % (51.9–52.8), El Farolero 51.6 % (51.1–52.0), each against
+its own. Mirror matches of 8.74 hands to 40 (8.70 before) and 6.45 to 30
+(6.44); El Prudente 8.73, La Temeraria 8.69, El Farolero 8.60. The refit:
+40, a 0.721, m 0.095; 30, a 0.704, m 0.080, with a second refit inside the
+intervals. The strict drift check fails at deciles 0 and 9 by about 0.001
+beyond its tolerance, to 40 and to 30, with the old constants and the new:
+the logistic form misses the tails, as after #157. Every pinned decision
+and both pinned measurements were re-recorded.

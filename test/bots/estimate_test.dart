@@ -166,6 +166,137 @@ void main() {
     });
   });
 
+  group('what was said in the hand (#138)', () {
+    const hands = {0: 'S S 5 4', 1: 'R R 6 5', 2: '4 5 6 7', 3: '1 4 6 7'};
+    const rivalEnvidaGrande = <(int, Move)>[
+      (0, NoHayMus()),
+      (0, Paso()),
+      (1, Envido(2)),
+      (2, NoQuiero()),
+      (0, NoQuiero()),
+    ];
+    const rivalPasaGrande = <(int, Move)>[
+      (0, NoHayMus()),
+      (0, Paso()),
+      (1, Paso()),
+      (2, Paso()),
+      (3, Paso()),
+    ];
+    const chicaEnPaso = <(int, Move)>[
+      (0, Paso()),
+      (1, Paso()),
+      (2, Paso()),
+      (3, Paso()),
+    ];
+
+    test('reads the other seats\' pasos and envites of the lances played, '
+        'and the pasos said before in this one, never its own moves, '
+        'answers, or the envites of this lance', () {
+      final knowledge = _knowledge(
+        hands,
+        moves: [
+          ...rivalEnvidaGrande,
+          (0, const Paso()),
+          (1, const Paso()),
+          (2, const Envido(2)),
+        ],
+      );
+      expect(knowledge.said, {
+        1: [(Lance.grande, Said.envite), (Lance.chica, Said.paso)],
+        2: <(Lance, Said)>[],
+        3: <(Lance, Said)>[],
+      });
+    });
+
+    test('a rival who envidó at the grande makes the pares harder to win', () {
+      double pares(List<(int, Move)> grande) => _knowledge(
+        hands,
+        moves: [...grande, ...chicaEnPaso],
+      ).winChance(Lance.pares, Random(0), samples: 800);
+      final envite = pares(rivalEnvidaGrande);
+      final paso = pares(rivalPasaGrande);
+      expect(envite, lessThan(paso - 0.1), reason: '$envite vs $paso');
+    });
+
+    test('a rival mano who passed the grande makes it easier for the seats '
+        'after it', () {
+      double grande(List<(int, Move)> moves) => _knowledge(
+        {0: 'R C 7 5', 1: '4 5 6 7', 2: '4 5 6 7', 3: '4 5 6 7'},
+        mano: 1,
+        moves: moves,
+      ).winChance(Lance.grande, Random(0), samples: 800);
+      final before = grande([(1, const NoHayMus())]);
+      final after = grande([(1, const NoHayMus()), (1, const Paso())]);
+      expect(after, greaterThan(before + 0.05), reason: '$after vs $before');
+    });
+
+    test('a bluff stays possible: after an envite at the chica, a rival is '
+        'still dealt, now and then, a hand that doesn\'t justify it', () {
+      double unjustified(List<(int, Move)> moves) {
+        final knowledge = _knowledge(hands, moves: moves);
+        final random = Random(0);
+        var count = 0;
+        for (var i = 0; i < 2000; i++) {
+          final hand = knowledge.sampleOthers(random)[1]!;
+          if (lancePercentile(Lance.chica, hand)! < Knowledge.enviteAt) {
+            count++;
+          }
+        }
+        return count / 2000;
+      }
+
+      final envite = unjustified([
+        ...rivalPasaGrande,
+        (0, const Paso()),
+        (1, const Envido(2)),
+        (2, const NoQuiero()),
+        (0, const NoQuiero()),
+      ]);
+      final nothing = unjustified([(0, const NoHayMus())]);
+      expect(envite, greaterThan(0.03));
+      expect(envite, lessThan(nothing * 0.6), reason: '$envite vs $nothing');
+    });
+
+    test('the percentile of a hand in a lance agrees with compareHands, '
+        'is 0.5 on average, and is null for a hand that doesn\'t play it', () {
+      final random = Random(0);
+      final deck = [...spanishDeck];
+      for (final lance in Lance.values) {
+        var total = 0.0;
+        var playing = 0;
+        for (var i = 0; i < 4000; i++) {
+          deck.shuffle(random);
+          final a = deck.sublist(0, 4);
+          final b = deck.sublist(4, 8);
+          final va = HandValue(a, const Rules());
+          final vb = HandValue(b, const Rules());
+          final pa = lancePercentile(lance, a);
+          final pb = lancePercentile(lance, b);
+          final plays = switch (lance) {
+            Lance.pares => va.hasPares,
+            Lance.juego => va.hasJuego,
+            Lance.punto => !va.hasJuego,
+            _ => true,
+          };
+          expect(pa != null, plays, reason: '$lance $a');
+          if (pa == null) {
+            continue;
+          }
+          total += pa;
+          playing++;
+          if (pb != null) {
+            expect(
+              (pa - pb).sign,
+              compareHands(lance, va, vb).sign.toDouble(),
+              reason: '$lance $a $b',
+            );
+          }
+        }
+        expect(total / playing, closeTo(0.5, 0.02), reason: '$lance');
+      }
+    });
+  });
+
   group('the partner\'s señas', () {
     const hands = {0: 'C 6 5 4', 1: '4 5 6 7', 2: 'R R 7 S', 3: '4 5 6 1'};
 

@@ -54,12 +54,25 @@ enum TantoSource {
   final String label;
 }
 
+/// Who opens a lance: the first to speak, or the last once everyone else
+/// passed.
+enum Opener {
+  first('First to speak'),
+  last('Last, after pasos');
+
+  const Opener(this.label);
+
+  final String label;
+}
+
 /// How a bot plays a match against itself: hands per match and how matches
 /// end; órdagos thrown, answered and accepted by [LeadBand], the lances each
 /// band opened with an envite or an órdago, and the band of whoever threw
 /// the órdago that ended a match; and where the tantos come from: in every
 /// hand counted without an accepted órdago, the tantos of each lance by
-/// [TantoSource], with the envites, raises and rounds of mus of every hand.
+/// [TantoSource], with the envites, raises and rounds of mus of every hand;
+/// and the turns to open a lance of each [Opener], with the envites and
+/// órdagos said in them and the bluffs among those.
 final class MirrorTally {
   var matches = 0;
   var hands = 0;
@@ -89,6 +102,12 @@ final class MirrorTally {
   final envites = List.filled(Lance.values.length, 0);
   final raises = List.filled(Lance.values.length, 0);
 
+  /// Turns to open a lance by [Opener], the envites and órdagos said in
+  /// them, and those said without the best hand at the table.
+  final openings = List.filled(Opener.values.length, 0);
+  final openingBets = List.filled(Opener.values.length, 0);
+  final openingBluffs = List.filled(Opener.values.length, 0);
+
   /// Rounds of discards, in every hand.
   var musRounds = 0;
 
@@ -111,6 +130,9 @@ final class MirrorTally {
       (endingOrdago, other.endingOrdago),
       (envites, other.envites),
       (raises, other.raises),
+      (openings, other.openings),
+      (openingBets, other.openingBets),
+      (openingBluffs, other.openingBluffs),
       for (final lance in Lance.values)
         (tantos[lance.index], other.tantos[lance.index]),
     ]) {
@@ -146,6 +168,9 @@ final class MirrorTally {
     'tantos': tantos,
     'envites': envites,
     'raises': raises,
+    'openings': openings,
+    'openingBets': openingBets,
+    'openingBluffs': openingBluffs,
     'musRounds': musRounds,
     'ordagosWonByThrower': ordagosWonByThrower,
   };
@@ -169,6 +194,9 @@ final class MirrorTally {
       ('endingOrdago', tally.endingOrdago),
       ('envites', tally.envites),
       ('raises', tally.raises),
+      ('openings', tally.openings),
+      ('openingBets', tally.openingBets),
+      ('openingBluffs', tally.openingBluffs),
     ]) {
       list.setAll(0, (json[name]! as List<Object?>).cast<int>());
     }
@@ -224,16 +252,46 @@ MirrorTally playMirror({
 void _tallyHand(MirrorTally tally, MatchState match) {
   final hand = match.hand;
   Lance? lance;
+  var speakers = 0;
+  var pasos = 0;
+  var bet = false;
   var envitesInLance = 0;
   var discards = 0;
+  void opens(int seat) {
+    final opener = pasos == 0
+        ? Opener.first
+        : pasos == speakers - 1
+        ? Opener.last
+        : null;
+    if (!bet && opener != null) {
+      tally.openingBets[opener.index]++;
+      if (!hasBest(hand, lance!, teamOf(seat))) {
+        tally.openingBluffs[opener.index]++;
+      }
+    }
+    bet = true;
+  }
+
   for (final event in hand.log) {
     switch (event) {
-      case LanceStarted(lance: final started):
+      case LanceStarted(lance: final started, :final seats):
         lance = started;
+        speakers = seats.length;
+        pasos = 0;
+        bet = false;
         envitesInLance = 0;
-      case EnvidoSaid():
+        tally.openings[Opener.first.index]++;
+      case PasoSaid():
+        pasos++;
+        if (pasos == speakers - 1) {
+          tally.openings[Opener.last.index]++;
+        }
+      case EnvidoSaid(:final seat):
         (envitesInLance == 0 ? tally.envites : tally.raises)[lance!.index]++;
         envitesInLance++;
+        opens(seat);
+      case OrdagoSaid(:final seat):
+        opens(seat);
       case Discarded():
         discards++;
       default:

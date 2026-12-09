@@ -54,6 +54,12 @@ final class StrategicBot implements Bot {
   /// by this much for each, unless its señas already told.
   static const partnerSignal = 0.1;
 
+  /// Whoever speaks after others passed bluffs more: those who passed seldom
+  /// hold enough to call. The bluff chance is multiplied by one plus the
+  /// pasos said before in the lance, never above [bluffCap], so a rival who
+  /// always calls doesn't beat the bluffers (#140).
+  static const bluffCap = 0.35;
+
   /// With the partner still to answer, a bot accepts only when it is clear,
   /// and otherwise leaves the decision to it: [clearAccept] for an envite,
   /// a read [clearOrdago] above the chance of winning the match by refusing
@@ -196,8 +202,20 @@ final class StrategicBot implements Bot {
     }
     final bluffs =
         chance < 0.35 &&
-        _random.nextDouble() < personality.bluffing * 0.22 * _againstACut(view);
+        _random.nextDouble() <
+            min(
+              bluffCap,
+              personality.bluffing *
+                  0.22 *
+                  _againstACut(view) *
+                  (1 + _pasosBefore(view)),
+            );
     return bluffs ? const Envido(minEnvido) : const Paso();
+  }
+
+  int _pasosBefore(SeatView view) {
+    final start = view.log.lastIndexWhere((event) => event is LanceStarted);
+    return view.log.skip(start + 1).whereType<PasoSaid>().length;
   }
 
   /// A «no quiero» to an opening envite pays 1 at once (R-ENV-6): one

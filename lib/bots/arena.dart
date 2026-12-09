@@ -275,12 +275,12 @@ void _record(Style style, HandState hand, int team) {
         style.answers++;
       case EnvidoSaid(:final seat) when teamOf(seat) == team:
         style.envites++;
-        if (!_hasBest(hand, lance!, team)) {
+        if (!hasBest(hand, lance!, team)) {
           style.bluffs++;
         }
       case OrdagoSaid(:final seat) when teamOf(seat) == team:
         style.ordagos++;
-        if (!_hasBest(hand, lance!, team)) {
+        if (!hasBest(hand, lance!, team)) {
           style.bluffs++;
         }
       default:
@@ -291,7 +291,7 @@ void _record(Style style, HandState hand, int team) {
 
 /// Whether [team] holds the best hand at the table for [lance], ties going
 /// to whoever speaks first (R-LAN-7).
-bool _hasBest(HandState hand, Lance lance, int team) {
+bool hasBest(HandState hand, Lance lance, int team) {
   int? best;
   for (final seat in speakingOrder(hand.mano)) {
     final value = hand.valueOf(seat);

@@ -92,6 +92,10 @@ ${[
     for (final lance in Lance.values) '| ${lance.name} | ${[for (final source in TantoSource.values) perHand(tally.tantos[lance.index][source.index], counted)].join(' | ')} | ${perHand(sum(tally.tantos[lance.index]), counted)} | ${perHand(tally.envites[lance.index])} | ${perHand(tally.raises[lance.index])} |',
   ].join('\n')}
 
+| Who opens | Turns to open | Envite or órdago | Bluff (without the best hand) |
+|---|---|---|---|
+${[for (final opener in Opener.values) '| ${opener.label} | ${tally.openings[opener.index]} | ${_rate(tally.openingBets[opener.index], tally.openings[opener.index])} | ${_rate(tally.openingBluffs[opener.index], tally.openings[opener.index])} |'].join('\n')}
+
 Rounds of mus per hand: ${perHand(tally.musRounds)}. Matches ended by an
 accepted órdago won by its thrower: ${ordagoEnds == 0 ? '—' : percent(tally.ordagosWonByThrower / ordagoEnds)}.''';
 }

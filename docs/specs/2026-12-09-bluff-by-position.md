@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # Bluffing depends on position (#140)
 
@@ -242,17 +242,14 @@ The issue's second half, fewer bluffs as mano, is **not recommended**: it
 loses for every setting measured (49.7–49.9 %), since the mano's random
 bluffs earn their keep.
 
-## Open decisions for the owner
+## Decisions (the owner, 2026-12-09)
 
-1. **The variant**: (b') k 1, cap 0.35 (recommended); without the cap
-   (El Farolero 52.8 % but exploitable by always calling, and 0.05 hands
-   shorter); or only a rise for the last speaker after pasos, (b) ×3 or ×5
-   (smaller gains, 50.1–52.1 %).
-2. **Leave the mano alone**, against the issue's text: fewer mano bluffs
-   lose. The done criterion «bluffs more as postre after three pasos than as
-   mano» still holds with the rise alone.
-3. **The cap** at 0.35, or at 0.5 (El Farolero 52.0 %, 8.56 hands, and
-   the caller wins 50.4 %), or none.
+1. **The variant**: (b') k 1 with the cap: the bluff chance times
+   (1 + pasos said before in the lance), never above `bluffCap`.
+2. **The mano is left alone**, against the issue's text: fewer mano bluffs
+   lose for every setting measured. The done criterion «bluffs more as
+   postre after three pasos than as mano» holds with the rise alone.
+3. **The cap at 0.35**, not 0.5 or none.
 
 ## Canonical decisions for the unit tests
 

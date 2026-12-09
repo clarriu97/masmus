@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # Bluffing depends on position (#140)
 
@@ -260,10 +260,15 @@ stacked log, many seeds (as the test of bluffs against a cut does):
    (read below 0.35) bluffs at the grande more often as postre after three
    pasos than as mano with everyone to speak; over 400 seeds, El
    Calculador at least twice as often.
-2. **Every paso before counts**: second after one paso bluffs more than
-   the mano, less than the postre after three pasos.
-3. **The cap**: El Farolero after three pasos bluffs about 35 % of the
-   time (between 25 % and 45 % over 400 seeds), not every time.
+2. **Every paso before counts**: at the pares, with a pair of fours
+   against two rivals with pares and a partner without them, a bot bluffs
+   more second after one paso than first, and more last after two. At the
+   grande a weak hand's read moves with the position (the partner's paso
+   lifts it to about 0.35), so the pares, where it stays near 0, isolate
+   the factor.
+3. **The cap**: El Farolero in that pares, last after two pasos, bluffs
+   about 35 % of the time (between 25 % and 45 % over 400 seeds), not
+   every time.
 4. **The order holds**: after three pasos, El Prudente < El Calculador <
    La Temeraria ≤ El Farolero.
 5. **As mano nothing changes**: the existing test of bluffs against a cut
@@ -296,6 +301,36 @@ Over 20,000 matches, same deals, `just bot-issue` against `master`:
    speak.
 5. `docs/ROADMAP.md`: a decision for #140 with these measurements, the M6
    row, and #139, measured and closed without a change.
+
+## Results (phase 2)
+
+The built change plays exactly the prototype's matches: every number below
+repeats phase 1's for the same seeds. 20,000 matches each, same deals,
+against `ref@master` (`258cf42`):
+
+| | To 40 | To 30 | Mirror hands to 40 (`master`) |
+|---|---|---|---|
+| El Calculador | 51.1 % (50.8–51.4) | 50.8 % (50.6–51.1) | 8.72 (8.74) |
+| El Prudente | 50.3 % (50.1–50.5) | 50.2 % (50.1–50.4) | 8.73 (8.73) |
+| La Temeraria | 50.9 % (50.6–51.2) | 50.8 % (50.6–51.1) | 8.66 (8.69) |
+| El Farolero | 51.4 % (51.1–51.7) | 51.3 % (51.1–51.6) | 8.59 (8.60) |
+
+- Against `HeuristicBot` 66.3 % (65.7–67.0); `master` 65.2 % (64.5–65.8).
+- El Calculador's mirror to 30: 6.44 hands (6.45).
+- Exploit rivals, against the last speaker's envite after pasos: El
+  Calculador wins 50.7 % (50.3–51.1) against one who always calls and
+  50.3 % (49.9–50.6) against one who always refuses; El Farolero 49.9 %
+  (49.5–50.3) and 50.7 % (50.4–51.1).
+- Bluffs by opener (El Calculador, mirror to 40): the last after pasos
+  bets in 52.2 % of its turns and bluffs in 8.4 %, against 48.5 % and
+  5.8 % in `master`; the first to speak is unchanged, 51.0 % and 10.6 %.
+  Bluffs here are bets without the best hand at the table, value bets
+  with the second best included.
+- `matchChance`: refitted on 20,000 matches, a 0.719 (0.712–0.725), m 0.094
+  (0.050–0.138) to 40 and a 0.701 (0.693–0.708), m 0.083 (0.038–0.128) to
+  30; the shipped constants (0.721, 0.095; 0.704, 0.080) sit inside both,
+  so they stay. The strict drift check fails at deciles 0 and 9 only, as
+  in `master`: to 40 by 0.001 beyond the tolerance, to 30 by 0.003.
 
 ## Boundaries
 

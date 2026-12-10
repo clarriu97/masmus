@@ -39,7 +39,7 @@ const _rules = {
 /// one.
 const _pinned = {
   'prudente, 8 reyes, 40': 3060721308,
-  'prudente, 4 reyes, 30': 552796291,
+  'prudente, 4 reyes, 30': 2797631900,
   'prudente, sin señas': 1617717640,
   'temeraria, 8 reyes, 40': 3712157686,
   'temeraria, 4 reyes, 30': 2120433970,

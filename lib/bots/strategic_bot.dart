@@ -40,6 +40,25 @@ final class StrategicBot implements Bot {
   /// more, and 0.24 keeps matches as long without losing strength.
   static const betSignal = 0.24;
 
+  /// A bigger envite says more: each doubling over the minimum takes this
+  /// much more off the read. 0.06 lost least against every way of sizing
+  /// measured; more folds to big bluffs, less pays big envites made only
+  /// with good cards (#141).
+  static const sizeSignal = 0.06;
+
+  /// What a rival's envite of [amount] takes off the chance of winning.
+  static double envitedSignal(int amount) =>
+      betSignal + sizeSignal * log(amount / minEnvido) / ln2;
+
+  /// The chance of winning a lance that makes accepting an envite of
+  /// [stake] as good as refusing it, when refusing pays [noQuiero] and the
+  /// winner adds [tantos] of combinations at the count.
+  static double breakEven({
+    required int stake,
+    required int noQuiero,
+    required double tantos,
+  }) => (stake - noQuiero) / (2 * stake + tantos);
+
   /// A raise over this bot's own envite says more than an envite: the rival
   /// heard it and went further. Its read is discounted by this much more.
   static const raiseSignal = 0.1;
@@ -59,6 +78,14 @@ final class StrategicBot implements Bot {
   /// pasos said before in the lance, never above [bluffCap], so a rival who
   /// always calls doesn't beat the bluffers (#140).
   static const bluffCap = 0.35;
+
+  /// Now and then an envite opens with [bigEnvite] instead of 2: with
+  /// probability [bigEnviteShare] when the read is at least [bigEnviteRead],
+  /// and as often when it is a bluff, so the size tells nothing. Raises stay
+  /// 2. Envites of 10 and more often ones made matches shorter (#141).
+  static const bigEnvite = 5;
+  static const bigEnviteShare = 0.1;
+  static const bigEnviteRead = 0.9;
 
   /// With the partner still to answer, a bot accepts only when it is clear,
   /// and otherwise leaves the decision to it: [clearAccept] for an envite,
@@ -166,7 +193,7 @@ final class StrategicBot implements Bot {
       return Discard(_bestDiscard(knowledge));
     }
     final lance = view.lance!;
-    final chance = knowledge.winChance(
+    final (:chance, :tantos) = knowledge.odds(
       lance,
       _random,
       samples: 80,
@@ -175,7 +202,7 @@ final class StrategicBot implements Bot {
     final envite = view.envite;
     return envite == null
         ? _open(view, lance, chance)
-        : _answer(view, lance, chance, envite);
+        : _answer(view, chance, tantos, envite);
   }
 
   /// Bluffing into rivals who cut the mus rarely works: they like their
@@ -197,8 +224,11 @@ final class StrategicBot implements Bot {
     )) {
       return const Ordago();
     }
-    if (chance >= 0.64 - boldness * 0.1 || _theirNoQuieroWins(view)) {
+    if (_theirNoQuieroWins(view)) {
       return const Envido(minEnvido);
+    }
+    if (chance >= 0.64 - boldness * 0.1) {
+      return Envido(_sized(sizes: chance >= bigEnviteRead));
     }
     final bluffs =
         chance < 0.35 &&
@@ -210,8 +240,13 @@ final class StrategicBot implements Bot {
                   _againstACut(view) *
                   (1 + _pasosBefore(view)),
             );
-    return bluffs ? const Envido(minEnvido) : const Paso();
+    return bluffs ? Envido(_sized(sizes: true)) : const Paso();
   }
+
+  /// The amount of an opening envite: [bigEnvite] now and then when it
+  /// [sizes], otherwise 2.
+  int _sized({required bool sizes}) =>
+      sizes && _random.nextDouble() < bigEnviteShare ? bigEnvite : minEnvido;
 
   int _pasosBefore(SeatView view) {
     final start = view.log.lastIndexWhere((event) => event is LanceStarted);
@@ -223,21 +258,25 @@ final class StrategicBot implements Bot {
   bool _theirNoQuieroWins(SeatView view) =>
       view.score[teamOf(view.seat)] + 1 >= view.rules.target;
 
-  Move _answer(SeatView view, Lance lance, double chance, Envite envite) {
+  Move _answer(SeatView view, double chance, double tantos, Envite envite) {
     final envites = _envitesInLance(view);
     final team = teamOf(view.seat);
-    final theirs = envites.where((seat) => teamOf(seat) != team).length;
+    final theirEnvites = [
+      for (final (seat, amount) in envites)
+        if (teamOf(seat) != team) amount,
+    ];
+    final theirs = theirEnvites.length;
     final ours = envites.length - theirs;
-    final mine = envites.where((seat) => seat == view.seat).length;
+    final mine = envites.where((envite) => envite.$1 == view.seat).length;
     final raisedOverUs = mine > 0 && theirs > 0;
     final partnerBets = _readsPartner(view)
-        ? const <int>[]
-        : envites.where((seat) => seat == (view.seat + 2) % 4);
+        ? 0
+        : envites.where((envite) => envite.$1 == (view.seat + 2) % 4).length;
     final read =
         (chance -
-                betSignal * theirs -
+                theirEnvites.map(envitedSignal).fold(0.0, (a, b) => a + b) -
                 (raisedOverUs ? raiseSignal : 0) +
-                partnerSignal * partnerBets.length)
+                partnerSignal * partnerBets)
             .clamp(0.0, 1.0);
     final partnerAnswers = envite.responders.length > 1;
     if (envite.ordago) {
@@ -266,14 +305,11 @@ final class StrategicBot implements Bot {
     if (canRaise && read >= 0.78 - boldness * 0.08) {
       return const Envido(minEnvido);
     }
-    final stake = envite.stake.toDouble();
-    final combinations = switch (lance) {
-      Lance.pares => 2.0,
-      Lance.juego => 4.0,
-      _ => 0.0,
-    };
-    final breakEven =
-        (stake - envite.noQuieroPoints) / (2 * stake + combinations);
+    final breakEven = StrategicBot.breakEven(
+      stake: envite.stake,
+      noQuiero: envite.noQuieroPoints,
+      tantos: tantos,
+    );
     final daring = boldness - 0.5;
     final needed = partnerAnswers
         ? max(breakEven, clearAccept) - 0.025 - daring * 0.12
@@ -316,12 +352,12 @@ final class StrategicBot implements Bot {
             .any((event) => event is NoQuieroSaid && event.seat == partner);
   }
 
-  /// Who said each envite of the lance being played, in order.
-  List<int> _envitesInLance(SeatView view) {
+  /// Who said each envite of the lance being played and how much, in order.
+  List<(int, int)> _envitesInLance(SeatView view) {
     final start = view.log.lastIndexWhere((event) => event is LanceStarted);
     return [
       for (final event in view.log.skip(start + 1))
-        if (event case EnvidoSaid(:final seat)) seat,
+        if (event case EnvidoSaid(:final seat, :final amount)) (seat, amount),
     ];
   }
 

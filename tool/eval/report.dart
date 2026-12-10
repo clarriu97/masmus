@@ -96,6 +96,10 @@ ${[
 |---|---|---|---|
 ${[for (final opener in Opener.values) '| ${opener.label} | ${tally.openings[opener.index]} | ${_rate(tally.openingBets[opener.index], tally.openings[opener.index])} | ${_rate(tally.openingBluffs[opener.index], tally.openings[opener.index])} |'].join('\n')}
 
+| Envite that opens a lance | Share | Bluff (without the best hand) | Accepted | Tantos per accepted envite |
+|---|---|---|---|---|
+${[for (final MapEntry(key: amount, value: count) in tally.sizes.entries) '| $amount | ${_rate(count, sum(tally.sizes.values))} | ${_rate(tally.sizeBluffs[amount] ?? 0, count)} | ${_rate(tally.sizeAccepted[amount] ?? 0, count)} | ${(tally.sizeAccepted[amount] ?? 0) == 0 ? '—' : ((tally.sizeAcceptedTantos[amount] ?? 0) / tally.sizeAccepted[amount]!).toStringAsFixed(2)} |'].join('\n')}
+
 Rounds of mus per hand: ${perHand(tally.musRounds)}. Matches ended by an
 accepted órdago won by its thrower: ${ordagoEnds == 0 ? '—' : percent(tally.ordagosWonByThrower / ordagoEnds)}.''';
 }

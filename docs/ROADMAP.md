@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #138 #140 #147 #151 #157 done, #134 #136 #137 #139 closed without a change) | #129 … #142, #147, #151, #157 … #159 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #138 #140 #141 #147 #151 #157 done, #134 #136 #137 #139 closed without a change) | #129 … #142, #147, #151, #157 … #159, #165 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,46 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-10 · The bots size their envites, and answer them by their
+  size (#141).** Every envite was 2. No source gives a sizing rule (the
+  advice is to vary it so it tells nothing), and the answer decided
+  everything: today's answerer accepted a 10 with the reads it accepted a
+  2 with, so big envites on strong cards beat it (53.4 %). Spec:
+  `docs/specs/2026-12-10-envite-sizing.md`. The owner chose both changes,
+  in one PR:
+  - **The answer**: each rival envite of S takes `betSignal` + 0.06 ·
+    log₂(S/2) off the read (a 5 0.32, a 10 0.38: the minimax of four sizing
+    styles), and the break-even counts the tantos of both pairs'
+    combinations over the deals the answerer's pair wins (#137's finding).
+    Alone it plays exactly as `master` (50.0 %, 0.0 wide; pins untouched):
+    between bots every envite was 2.
+  - **The sizing**: opening a lance, an envite of 5 instead of 2 one time
+    in ten, for strong reads (≥ 0.9) and bluffs alike, so size is no tell;
+    raises and the envite one tanto short of the target stay 2. Never 10,
+    never what is left: every sizing measured that sizes more often
+    shortens matches. The same share for every personality.
+  - **Measured** against the bot before (`ref@master`), 20,000 matches
+    each, same deals, to 40 and to 30: El Calculador 49.8 % (49.4–50.3)
+    and 50.1 % (49.7–50.5), El Prudente 50.3 % (49.9–50.7) and 50.1 %
+    (49.7–50.5), La Temeraria 49.9 % (49.5–50.3) and 50.0 % (49.6–50.4),
+    El Farolero 49.9 % (49.5–50.4) and 49.8 % (49.3–50.2). Against
+    `HeuristicBot` 66.4 % (65.8–67.0), the bot before 66.3 % (65.7–67.0).
+  - **Matches** (mirror) get 0.01–0.05 hands shorter, as the owner
+    accepted: El Calculador 8.70 against 8.72 to 40, 6.42 against 6.44 to
+    30; El Prudente 8.71 (8.73), 6.43 (6.44); La Temeraria 8.63 (8.66),
+    6.38 (6.39); El Farolero 8.54 (8.59), 6.31 (6.34).
+  - **Sizes**: 4.3–5.0 % of the envites that open a lance are 5. Accepted
+    10.9 % of the time against 18.6 % for a 2 (El Calculador), 7.5–16.6 %
+    across personalities; an accepted envite is worth 2.00–2.16 tantos at
+    2 and 5.00 at 5. `just mirror` now gives this by size, with the share
+    of bluffs.
+  - **`matchChance` to 30 refitted**: a 0.717, m 0.095 (a had left its
+    interval and the strict drift check to 30 failed); 40 unchanged. The
+    strict drift check now passes to 40 and to 30.
+  - **Pins** re-recorded with the sizing; the answering commit leaves
+    them as they were. The eval cache missing files named with digits
+    (found here) is #165.
 
 - **2026-12-09 · Whoever speaks after pasos bluffs more (#140).** Those
   who passed seldom hold enough to call: after three pasos the bots refuse

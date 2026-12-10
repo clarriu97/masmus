@@ -297,6 +297,33 @@ void main() {
     });
   });
 
+  group('the tantos at stake when a pair wins a lance (#141)', () {
+    Knowledge knowledge(String hand) =>
+        _knowledge({0: hand, 1: '4 5 6 7', 2: '4 5 6 7', 3: '4 5 6 7'});
+
+    test('draw the same deals as the chance of winning, so it is the same', () {
+      final odds = knowledge('R R 1 1').odds(Lance.pares, Random(3));
+      final chance = knowledge('R R 1 1').winChance(Lance.pares, Random(3));
+      expect(odds.chance, chance);
+    });
+
+    test('nothing at grande and chica, 2 at the punto', () {
+      expect(knowledge('R C 7 5').odds(Lance.grande, Random(0)).tantos, 0);
+      expect(knowledge('R C 7 5').odds(Lance.chica, Random(0)).tantos, 0);
+      expect(knowledge('R C 7 5').odds(Lance.punto, Random(0)).tantos, 2);
+    });
+
+    test('at pares and juego, every combination at the table in the deals '
+        'this pair wins: never less than this seat\'s own', () {
+      final duples = knowledge('R R 1 1').odds(Lance.pares, Random(0));
+      expect(duples.tantos, greaterThanOrEqualTo(3));
+      final pair = knowledge('R R 6 4').odds(Lance.pares, Random(0));
+      expect(pair.tantos, lessThan(duples.tantos));
+      final la31 = knowledge('R C 1 S').odds(Lance.juego, Random(0));
+      expect(la31.tantos, greaterThanOrEqualTo(3));
+    });
+  });
+
   group('the partner\'s señas', () {
     const hands = {0: 'C 6 5 4', 1: '4 5 6 7', 2: 'R R 7 S', 3: '4 5 6 1'};
 

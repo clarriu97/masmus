@@ -642,7 +642,7 @@ void main() {
               (1, const Envido(2)),
             ] else ...[
               (0, const Paso()),
-              (1, const Envido(4)),
+              (1, const Envido(2)),
             ],
           ]);
       final withPartner = raised(partnerBet: true);
@@ -1054,6 +1054,141 @@ void main() {
 
     test('a king, a horse and a seven still do', () {
       expect(_choices(lastToAnswer('R C 7 5'), 0), everyElement(isA<Quiero>()));
+    });
+  });
+
+  group('the size of an envite says how good the hand is (#141)', () {
+    MatchState lastToAnswer(String hand, int envite) => _playAll(
+      _match({0: hand, ..._filler}, mano: 1),
+      [(1, const NoHayMus()), (1, Envido(envite)), (2, const NoQuiero())],
+    );
+
+    test('two kings and two aces pay to see an envite of 2 at grande, not '
+        'one of 10', () {
+      expect(
+        _choices(lastToAnswer('R R 1 1', 2), 0),
+        everyElement(isA<Quiero>()),
+      );
+      expect(
+        _choices(lastToAnswer('R R 1 1', 10), 0),
+        everyElement(isA<NoQuiero>()),
+      );
+    });
+
+    test('each rival envite costs betSignal, more the bigger it is', () {
+      expect(StrategicBot.envitedSignal(2), StrategicBot.betSignal);
+      expect(StrategicBot.envitedSignal(4), closeTo(0.30, 1e-9));
+      expect(StrategicBot.envitedSignal(10), closeTo(0.379, 0.001));
+    });
+
+    test('the break-even counts the combinations at stake', () {
+      expect(StrategicBot.breakEven(stake: 2, noQuiero: 1, tantos: 0), 0.25);
+      expect(
+        StrategicBot.breakEven(stake: 10, noQuiero: 1, tantos: 2),
+        closeTo(9 / 22, 1e-9),
+      );
+    });
+  });
+
+  group('an envite of 5 now and then, with a strong hand or a bluff '
+      '(#141)', () {
+    MatchState passTo(MatchState start, Lance lance) {
+      var match = start;
+      while (!_playing(match, lance)) {
+        final seat = match.hand.turn!;
+        final move = match.legalMoves(seat).contains(MoveKind.mus)
+            ? const NoHayMus()
+            : const Paso();
+        match = match.play(seat, move);
+      }
+      return match;
+    }
+
+    List<int> amounts(
+      MatchState match,
+      int seat, {
+      Personality personality = Personality.calculador,
+    }) => [
+      for (var seed = 0; seed < 400; seed++)
+        if (StrategicBot(
+              personality,
+              Random(seed),
+            ).choose(SeatView.of(match, seat))
+            case Envido(:final amount))
+          amount,
+    ];
+
+    test('with 31 as mano at the juego, at 0–0, sometimes envida more than 2: '
+        '5, never anything else', () {
+      final match = passTo(
+        _match({
+          0: 'R C S 1',
+          1: 'R R S 3',
+          2: '4 5 6 7',
+          3: '4 5 6 7',
+        }, rules: const Rules(senas: false)),
+        Lance.juego,
+      );
+      expect(match.hand.turn, 0);
+      final said = amounts(match, 0);
+      expect(said.length, greaterThan(300), reason: 'it envida with 31');
+      expect(said.toSet(), {2, 5});
+      final fives = said.where((amount) => amount == 5).length;
+      expect(fives / said.length, inInclusiveRange(0.05, 0.2));
+    });
+
+    test('a bluff is sized the same way: some of them are 5', () {
+      final match = _playAll(
+        _match(
+          {0: '4 5 6 7', 1: 'S C 6 5', 2: '4 5 6 1', 3: 'R R C 1'},
+          mano: 1,
+          rules: const Rules(senas: false),
+        ),
+        [
+          (1, const NoHayMus()),
+          (1, const Paso()),
+          (2, const Paso()),
+          (3, const Paso()),
+        ],
+      );
+      final said = amounts(match, 0, personality: Personality.farolero);
+      expect(said.length, greaterThan(50), reason: 'it bluffs');
+      final fives = said.where((amount) => amount == 5).length;
+      expect(fives / said.length, inInclusiveRange(0.03, 0.25));
+    });
+
+    test('a middling hand that envida says 2', () {
+      final match = passTo(
+        _match({0: 'R C 7 5', ..._filler}, rules: const Rules(senas: false)),
+        Lance.grande,
+      );
+      final said = amounts(match, 0);
+      expect(said, isNotEmpty);
+      expect(said, everyElement(2));
+    });
+
+    test(
+      'one tanto short of the target, the envite is 2 whatever the hand',
+      () {
+        final match = passTo(
+          _match(
+            {0: 'R R R 1', ..._filler},
+            score: const [39, 20],
+            rules: const Rules(senas: false),
+          ),
+          Lance.grande,
+        );
+        expect(amounts(match, 0), everyElement(2));
+      },
+    );
+
+    test('a raise is always 2', () {
+      final match = _playAll(_match({0: 'R R R R', ..._filler}, mano: 1), [
+        (1, const NoHayMus()),
+        (1, const Envido(2)),
+        (2, const NoQuiero()),
+      ]);
+      expect(amounts(match, 0), everyElement(2));
     });
   });
 

@@ -642,7 +642,7 @@ void main() {
               (1, const Envido(2)),
             ] else ...[
               (0, const Paso()),
-              (1, const Envido(4)),
+              (1, const Envido(2)),
             ],
           ]);
       final withPartner = raised(partnerBet: true);
@@ -1054,6 +1054,39 @@ void main() {
 
     test('a king, a horse and a seven still do', () {
       expect(_choices(lastToAnswer('R C 7 5'), 0), everyElement(isA<Quiero>()));
+    });
+  });
+
+  group('the size of an envite says how good the hand is (#141)', () {
+    MatchState lastToAnswer(String hand, int envite) => _playAll(
+      _match({0: hand, ..._filler}, mano: 1),
+      [(1, const NoHayMus()), (1, Envido(envite)), (2, const NoQuiero())],
+    );
+
+    test('two kings and two aces pay to see an envite of 2 at grande, not '
+        'one of 10', () {
+      expect(
+        _choices(lastToAnswer('R R 1 1', 2), 0),
+        everyElement(isA<Quiero>()),
+      );
+      expect(
+        _choices(lastToAnswer('R R 1 1', 10), 0),
+        everyElement(isA<NoQuiero>()),
+      );
+    });
+
+    test('each rival envite costs betSignal, more the bigger it is', () {
+      expect(StrategicBot.envitedSignal(2), StrategicBot.betSignal);
+      expect(StrategicBot.envitedSignal(4), closeTo(0.30, 1e-9));
+      expect(StrategicBot.envitedSignal(10), closeTo(0.379, 0.001));
+    });
+
+    test('the break-even counts the combinations at stake', () {
+      expect(StrategicBot.breakEven(stake: 2, noQuiero: 1, tantos: 0), 0.25);
+      expect(
+        StrategicBot.breakEven(stake: 10, noQuiero: 1, tantos: 2),
+        closeTo(9 / 22, 1e-9),
+      );
     });
   });
 

@@ -260,16 +260,55 @@ final class Knowledge {
     Random random, {
     int samples = 60,
     bool partner = true,
+  }) => odds(lance, random, samples: samples, partner: partner).chance;
+
+  /// [winChance], and the tantos of every combination at the table for
+  /// [lance] in the deals this seat's team wins (in all of them if it wins
+  /// none): what the winner adds to the stake at the count (R-REC-3 to
+  /// R-REC-5). The players at the table score their pares or juego for
+  /// whichever pair wins; the punto adds 1 to the stake querido, or 1 after
+  /// a «no quiero», so 2 on either side of the break-even.
+  ({double chance, double tantos}) odds(
+    Lance lance,
+    Random random, {
+    int samples = 60,
+    bool partner = true,
   }) {
     final left = partner ? -1 : this.partner;
     var wins = 0;
+    var tantosWon = 0;
+    var tantosAll = 0;
     for (var i = 0; i < samples; i++) {
       _dealOthers(random, 100);
+      final tantos = _tantosAtStake(lance);
+      tantosAll += tantos;
       if (_bestTeam(lance, without: left) == team) {
         wins++;
+        tantosWon += tantos;
       }
     }
-    return wins / samples;
+    return (
+      chance: wins / samples,
+      tantos: wins > 0 ? tantosWon / wins : tantosAll / samples,
+    );
+  }
+
+  /// The tantos of the combinations of the deal in [_keys] for [lance].
+  int _tantosAtStake(Lance lance) {
+    final table = switch (lance) {
+      Lance.pares => _tables.paresTantos,
+      Lance.juego => _tables.juegoTantos,
+      Lance.punto => null,
+      Lance.grande || Lance.chica => null,
+    };
+    if (table == null) {
+      return lance == Lance.punto ? 2 : 0;
+    }
+    var sum = 0;
+    for (final key in _keys) {
+      sum += table[key];
+    }
+    return sum;
   }
 
   /// Orders of the unseen cards for [advantageAfterDrawing], each shuffled

@@ -1,4 +1,4 @@
-Status: accepted
+Status: implemented
 
 # The bots size their envites (#141)
 
@@ -358,6 +358,50 @@ hands).
 5. **Hands per match** may drop by the 0.02–0.05 measured for the small
    sizing.
 
+## Results (built, 2026-12-10)
+
+Both decisions are built, in separate commits on `feat/141-envite-sizing`.
+
+- **The answering fix alone** (`Knowledge.odds` gives the chance and the
+  tantos of both pairs' combinations over the deals the answerer's pair
+  wins; `StrategicBot.envitedSignal` and `breakEven`) plays exactly as
+  `master`: `just arena strategic ref@master`, 20,000 matches, 50.0 %
+  (50.0–50.0), 0 / 10,000 / 0 pairs, 8.73 hands; `decisions_pin_test` and
+  `results_pin_test` untouched.
+- **The sizing** re-records both pins as a bot change.
+- **`matchChance` to 30 refitted**, which the draft didn't expect: a moved
+  to 0.717 (0.709–0.724), outside the interval of the old 0.704, and the
+  strict drift check to 30 failed at deciles 0 and 9. Now 30: a 0.717,
+  m 0.095; 40 unchanged (the fit, a 0.720, m 0.083, lands inside). After
+  the refit the strict drift check passes to 40 and to 30, and a second
+  fit to 30 (a 0.713, m 0.100) lands inside.
+
+Against the bot before (`ref@master`), 20,000 matches each, same deals:
+
+| Personality | To 40 | To 30 | Mirror hands to 40 (`master`) | To 30 (`master`) |
+|---|---|---|---|---|
+| El Calculador | 49.8 % (49.4–50.3) | 50.1 % (49.7–50.5) | 8.70 (8.72) | 6.42 (6.44) |
+| El Prudente | 50.3 % (49.9–50.7) | 50.1 % (49.7–50.5) | 8.71 (8.73) | 6.43 (6.44) |
+| La Temeraria | 49.9 % (49.5–50.3) | 50.0 % (49.6–50.4) | 8.63 (8.66) | 6.38 (6.39) |
+| El Farolero | 49.9 % (49.5–50.4) | 49.8 % (49.3–50.2) | 8.54 (8.59) | 6.31 (6.34) |
+
+Against `HeuristicBot` 66.4 % (65.8–67.0), the bot before 66.3 %
+(65.7–67.0).
+
+Envites that open a lance, mirror matches to 40:
+
+| Personality | Envites of 5 | Bluff, 2 / 5 | Accepted, 2 / 5 | Tantos per accepted envite, 2 / 5 |
+|---|---|---|---|---|
+| El Calculador | 4.5 % | 16.7 % / 14.1 % | 18.6 % / 10.9 % | 2.10 / 5.00 |
+| El Prudente | 4.5 % | 13.5 % / 6.8 % | 15.6 % / 7.5 % | 2.00 / 5.00 |
+| La Temeraria | 4.3 % | 19.5 % / 17.2 % | 25.3 % / 14.8 % | 2.16 / 5.00 |
+| El Farolero | 5.0 % | 24.3 % / 27.9 % | 24.1 % / 16.6 % | 2.11 / 5.00 |
+
+A 5 bluffs about as often as a 2 for El Calculador and La Temeraria; El
+Prudente's 5s are a little more honest and El Farolero's a little less,
+since a strong read shares its 5s with the bluffs at the same rate and
+the two personalities bluff least and most.
+
 ## Canonical decisions for the unit tests
 
 In `test/bots/strategic_bot_test.dart`, hands from explicit cards, a
@@ -397,19 +441,19 @@ Over 20,000 matches, same deals, `just bot-issue` against `master`:
 
 ## Done criteria of the issue
 
-- [ ] The research (sources with URLs, measurements with n and
+- [x] The research (sources with URLs, measurements with n and
       intervals) in this spec.
-- [ ] Unit test of a canonical decision from the spec (31 as mano at the
+- [x] Unit test of a canonical decision from the spec (31 as mano at the
       juego, 0–0, sometimes envida more than 2), and the answering tests
       above.
-- [ ] Arena: envite size distribution per personality, tantos per accepted
+- [x] Arena: envite size distribution per personality, tantos per accepted
       envite and win rate, in the PR and `docs/ROADMAP.md`.
-- [ ] Must not regress (above): ≥ 50 % against the current `StrategicBot`,
+- [x] Must not regress (above): ≥ 50 % against the current `StrategicBot`,
       ≥ 65 % against `HeuristicBot`, orderings kept, each beating
       `RandomBot`.
-- [ ] Hands per match: the issue asks that it doesn't go down. The fix
+- [x] Hands per match: the issue asks that it doesn't go down. The fix
       alone keeps it exactly; 5 a tenth lowers it by 0.02–0.05. Which bar
       applies is decision 2.
-- [ ] `docs/ROADMAP.md` updated in the same PR, with the measurements.
-- [ ] Follow-up: `tool/eval/cache.dart` follows only imports named
-      `[a-z_]+.dart` into the cache key (found here; worth its own issue).
+- [x] `docs/ROADMAP.md` updated in the same PR, with the measurements.
+- [x] Follow-up: `tool/eval/cache.dart` follows only imports named
+      `[a-z_]+.dart` into the cache key: #165.

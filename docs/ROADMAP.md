@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #138 #140 #141 #147 #151 #157 #165 done, #134 #136 #137 #139 closed without a change) | #129 … #142, #147, #151, #157 … #159, #165 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | ✅ done (#129 #130 #131 #132 #133 #135 #138 #140 #141 #147 #151 #157 #165 done; #134 #136 #137 #139 #142 #158 #159 closed without a change) | #129 … #142, #147, #151, #157 … #159, #165 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,44 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-10 · #159 measured and closed without a change; M6 is
+  done.** The bots give mus 0.11 times a hand, people 0.34. Played out
+  both ways at every mus decision of 4,000 mirror matches, a mus costs
+  whoever gives it in every band of hands but the weakest, which already
+  give mus 99 % of the time. So by their own play the bots cut rightly:
+  a cut is read as a good hand (#97), in mus corrido the cutter becomes
+  mano, and a mus adds tantos. Only the pair far behind gains by a mus,
+  and its rivals, the leader, want to cut.
+  - **Every way of giving mus more shortens matches**: about 5 hands per
+    extra round of mus a hand.
+  - **The ways that let a mus happen more lose**: the first to speak
+    giving mus more, 49.7 % against `ref@master` (0.144 mus, 8.57 hands
+    against 8.70); mixing in the middling band, 49.5 % (0.174, 8.43).
+  - **The pair behind giving mus** with almost anything: 49.7 % (0.146,
+    8.52).
+  - **Reading who said mus** is a better estimate, not more mus: +0.2,
+    inside the interval. Left as a finding, with #139's cards asked for.
+
+  Spec with every table: `docs/specs/2026-12-10-mus-frequency.md`.
+- **2026-12-10 · #158 measured and closed without a change.** Accepted
+  órdagos at juego are won by the thrower 95 %. The bots throw them only
+  with a near-certain hand when not in desperation, and the acceptors
+  were behind near the end, mostly losing anyway: never accepting one
+  wins 50.1 % against `ref@master`. Every fix (a bigger signal at juego,
+  refusing without la 31) is easier to exploit than `master` by a rival
+  who órdagos with any juego. Left for later: early órdagos at juego, which
+  bots never throw, were never measured bot against bot (such a rival
+  beats `master` 51.5 %). The draft spec is on `feat/158-ordago-at-juego`;
+  the numbers, in the closing comment.
+- **2026-12-10 · #142 researched and closed without a change.** A bot
+  needn't know the juegos won. Each juego starts at 0–0, so winning this
+  juego is what wins the match, and `matchChance` already plays for it.
+  The only thing that carries over is who speaks first in the next mus
+  corrido: measured with `just refit`, it is worth less than 0.7 points of
+  a juego (49.5 % to 40, 50.3 % to 30). No source advises playing by the
+  juegos won. `SeatView` stays without `games`; the reasoning is in the
+  closing comment.
 
 - **2026-12-10 · The bots size their envites, and answer them by their
   size (#141).** Every envite was 2. No source gives a sizing rule (the

@@ -35,7 +35,7 @@ iPhone and Android phones, portrait, Spanish first. Owner: Carlos Larriu
 | M3 · Mesa jugable | in progress (#22 → #30 done; the owner's first playtest, #31, asked for #77 #78 #79) | #22 … #31, #77 … #79 | The whole match redesigned on the new engine: start, table, bets, discards, the count with every hand shown, end of match, exit and resume, settings and help; playtest with Mus players |
 | M4 · Bots y señas | ✅ done | #32 … #37, #103 | Bot arena, sensible mus/discards/bets, señas between partners, a partner who plays with you, personalities |
 | M5 · Calidad de lanzamiento | ✅ done | #38 #39 #40 #41 | Accessibility, motion and sound, release configuration, e2e in CI with the local gate and the Release workflow |
-| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #138 #147 #151 #157 done, #134 #136 #137 closed without a change) | #129 … #142, #147, #151, #157 … #159 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
+| M6 · Bots: el final de la partida | in progress (#129 #130 #131 #132 #133 #135 #138 #140 #147 #151 #157 done, #134 #136 #137 #139 closed without a change) | #129 … #142, #147, #151, #157 … #159 | Bots that play the end of a match the way people do: the score in their bets, órdagos and cuts |
 | Fase 2 · Publicación | planned | #42 #43 #44 #45 | Store accounts and betas, closed beta with Mus players, store listings and privacy, business model |
 | Post-v1 | backlog | #46 | Online with friends, catching señas, vacas and regional variants, statistics, tutorial, languages… |
 
@@ -55,6 +55,47 @@ AGENTS.md → Workflow.
 or right after; business model; languages at launch; license.
 
 ## Decisions (newest first)
+
+- **2026-12-09 · Whoever speaks after pasos bluffs more (#140).** Those
+  who passed seldom hold enough to call: after three pasos the bots refuse
+  84–94 % of bluffs, and each earned about 1.6 tantos more than passing.
+  Now `StrategicBot` multiplies its bluff chance by one plus the pasos said
+  before in the lance (×2, ×3, ×4), never above `bluffCap` 0.35. **The
+  mano is left alone**, against the issue's text: fewer bluffs as mano
+  lost for every setting measured (49.7–49.9 %), since its random bluffs
+  earn their keep. The owner chose this variant with the cap at 0.35 over
+  no cap (El Farolero 52.8 %, but a rival who always calls beat it) and a
+  rise for the last speaker only (smaller gains). Spec:
+  `docs/specs/2026-12-09-bluff-by-position.md`.
+  - **Measured** against the bot before (`ref@master`), 20,000 matches
+    each, same deals, to 40 and to 30: El Calculador 51.1 % (50.8–51.4)
+    and 50.8 % (50.6–51.1), El Prudente 50.3 % (50.1–50.5) and 50.2 %
+    (50.1–50.4), La Temeraria 50.9 % (50.6–51.2) and 50.8 % (50.6–51.1),
+    El Farolero 51.4 % (51.1–51.7) and 51.3 % (51.1–51.6). Against
+    `HeuristicBot` 66.3 % (65.7–67.0), the bot before 65.2 % (64.5–65.8).
+  - **Not exploitable**: against a rival who always calls the last
+    speaker's envite after pasos, El Calculador wins 50.7 % and El Farolero
+    49.9 % (49.5–50.3); against one who always refuses, 50.3 % and 50.7 %.
+  - **Matches** (mirror): 8.72 hands against 8.74 to 40, 6.44 against 6.45
+    to 30; El Prudente 8.73 (8.73), La Temeraria 8.66 (8.69), El Farolero
+    8.59 (8.60).
+  - **`just mirror`** now gives the bluffs by opener: El Calculador, last
+    after pasos, bets in 52.2 % of its turns and bets without the best hand
+    in 8.4 % (48.5 % and 5.8 % before); first to speak 51.0 % and 10.6 %,
+    as before.
+  - **`matchChance` unchanged**: its constants sit inside a refit's
+    intervals, to 40 and to 30. The strict drift check fails at deciles 0
+    and 9 by 0.001–0.003 beyond the tolerance, as before.
+  - **Pins** re-recorded: 10 of 12 pinned decisions and both pinned
+    measurements move.
+
+- **2026-12-09 · #139 measured and closed without a change.** Bots that
+  read how many cards each player asked for: the best variant, a
+  likelihood table by tenth of the grande, wins 50.4 % against
+  `ref@master`, but El Prudente 49.9 %, below the issue's rule, and the
+  juego estimate gets worse. The bots give mus in one hand in ten, so the
+  discards seldom say anything; the finding goes to #159. The draft spec
+  is on `feat/139-cards-asked-for`; the numbers, in the closing comment.
 
 - **2026-12-09 · The deals read the pasos and envites said before (#138).**
   `Knowledge` only read the declarations, the cut and the señas: a rival

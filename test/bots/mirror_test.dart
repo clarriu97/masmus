@@ -117,6 +117,25 @@ void main() {
       expect(tally.envites.fold(0, (sum, n) => sum + n), greaterThan(0));
     });
 
+    test('count the turns to open of the first and the last to speak, never '
+        'more bets than turns or bluffs than bets', () {
+      for (final opener in Opener.values) {
+        expect(
+          tally.openingBets[opener.index],
+          lessThanOrEqualTo(tally.openings[opener.index]),
+        );
+        expect(
+          tally.openingBluffs[opener.index],
+          lessThanOrEqualTo(tally.openingBets[opener.index]),
+        );
+      }
+      expect(tally.openings[Opener.first.index], greaterThan(0));
+      expect(
+        tally.openings[Opener.last.index],
+        lessThan(tally.openings[Opener.first.index]),
+      );
+    });
+
     test('count who won each accepted órdago that ended a match', () {
       expect(
         tally.ordagosWonByThrower,

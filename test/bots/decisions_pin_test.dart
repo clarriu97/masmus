@@ -33,24 +33,23 @@ const _rules = {
   'sin señas': Rules(senas: false),
 };
 
-/// Recorded with #138 (the deals read the pasos and envites said before,
-/// a rival's envite lowers the read by 0.24, and `matchChance` refitted).
-/// A change here means the bots
+/// Recorded with #140 (a bluff likelier after every paso said before in
+/// the lance, up to 0.35). A change here means the bots
 /// decide differently for the same seeds: a bot change, to be measured as
 /// one.
 const _pinned = {
-  'prudente, 8 reyes, 40': 3135769694,
-  'prudente, 4 reyes, 30': 1870793075,
+  'prudente, 8 reyes, 40': 3621811505,
+  'prudente, 4 reyes, 30': 1275348481,
   'prudente, sin señas': 1340653088,
-  'temeraria, 8 reyes, 40': 3452215348,
-  'temeraria, 4 reyes, 30': 1707351668,
-  'temeraria, sin señas': 2635530596,
+  'temeraria, 8 reyes, 40': 1415012058,
+  'temeraria, 4 reyes, 30': 2674987763,
+  'temeraria, sin señas': 3470333623,
   'calculador, 8 reyes, 40': 1870321918,
-  'calculador, 4 reyes, 30': 773877261,
-  'calculador, sin señas': 3481303996,
-  'farolero, 8 reyes, 40': 30294569,
-  'farolero, 4 reyes, 30': 3303221235,
-  'farolero, sin señas': 4247112142,
+  'calculador, 4 reyes, 30': 3917881525,
+  'calculador, sin señas': 1601886692,
+  'farolero, 8 reyes, 40': 2507855150,
+  'farolero, 4 reyes, 30': 4211565811,
+  'farolero, sin señas': 2590913830,
 };
 
 void main() {

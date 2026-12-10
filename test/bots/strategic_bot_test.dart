@@ -458,6 +458,110 @@ void main() {
     );
   });
 
+  group('bluffs by position: every paso said before in the lance makes a '
+      'bluff likelier, up to a cap', () {
+    int opens(Personality personality, MatchState match) {
+      expect(match.hand.turn, 0);
+      var count = 0;
+      for (var seed = 0; seed < 400; seed++) {
+        final move = StrategicBot(
+          personality,
+          Random(seed),
+        ).choose(SeatView.of(match, 0));
+        if (move is Envido) {
+          count++;
+        }
+      }
+      return count;
+    }
+
+    int bluffs(Personality personality, {required int pasosBefore}) {
+      final mano = (4 - pasosBefore) % 4;
+      final match = _playAll(
+        _match(
+          {0: '4 5 6 7', 1: 'S C 6 5', 2: '4 5 6 1', 3: 'R R C 1'},
+          mano: mano,
+          rules: const Rules(senas: false),
+        ),
+        [
+          if (mano == 0) ...[
+            (0, const Mus()),
+            (1, const NoHayMus()),
+          ] else
+            (mano, const NoHayMus()),
+          for (var i = 0; i < pasosBefore; i++) ((mano + i) % 4, const Paso()),
+        ],
+      );
+      expect(SeatView.of(match, 0).lance, Lance.grande);
+      return opens(personality, match);
+    }
+
+    MatchState lastAtPares({required int mano}) {
+      final order = [for (var i = 0; i < 4; i++) (mano + i) % 4];
+      final match = _playAll(
+        _match(
+          {0: '4 4 5 6', 1: 'S S 6 5', 2: '1 5 6 7', 3: 'R R C 1'},
+          mano: mano,
+          rules: const Rules(senas: false),
+        ),
+        [
+          if (mano == 0) ...[
+            (0, const Mus()),
+            (1, const NoHayMus()),
+          ] else
+            (mano, const NoHayMus()),
+          for (var lance = 0; lance < 2; lance++)
+            for (final seat in order) (seat, const Paso()),
+          for (final seat in order.takeWhile((seat) => seat != 0))
+            if (seat != 2) (seat, const Paso()),
+        ],
+      );
+      expect(SeatView.of(match, 0).lance, Lance.pares);
+      return match;
+    }
+
+    test('the postre after three pasos bluffs at least twice as often as the '
+        'mano with everyone to speak', () {
+      final mano = bluffs(Personality.calculador, pasosBefore: 0);
+      final postre = bluffs(Personality.calculador, pasosBefore: 3);
+      expect(
+        postre,
+        greaterThanOrEqualTo(mano * 2),
+        reason: '$postre vs $mano',
+      );
+    });
+
+    test('every paso before counts: at the pares, with a pair of fours '
+        'against two rivals with pares, a bot bluffs more after one paso '
+        'than first, and more after two', () {
+      int at(int mano) =>
+          opens(Personality.calculador, lastAtPares(mano: mano));
+      final first = at(0);
+      final second = at(3);
+      final last = at(1);
+      expect(second, greaterThan(first), reason: '$second vs $first');
+      expect(last, greaterThan(second), reason: '$last vs $second');
+    });
+
+    test('the cap: El Farolero, last at the pares after two pasos, with a '
+        'pair of fours against two rivals with pares, bluffs about '
+        '${StrategicBot.bluffCap} of the time, not every time', () {
+      final match = lastAtPares(mano: 1);
+      final farolero = opens(Personality.farolero, match);
+      expect(farolero, inInclusiveRange(100, 180));
+    });
+
+    test('the personalities keep their order after three pasos', () {
+      final prudente = bluffs(Personality.prudente, pasosBefore: 3);
+      final calculador = bluffs(Personality.calculador, pasosBefore: 3);
+      final temeraria = bluffs(Personality.temeraria, pasosBefore: 3);
+      final farolero = bluffs(Personality.farolero, pasosBefore: 3);
+      expect(prudente, lessThan(calculador));
+      expect(calculador, lessThan(temeraria));
+      expect(temeraria, lessThanOrEqualTo(farolero));
+    });
+  });
+
   test('when the partner refused, a bot answers with its own hand alone: '
       'nobody accepts an envite at the punto with 18 or less (a playtest '
       'saw a 17 accept one)', () {

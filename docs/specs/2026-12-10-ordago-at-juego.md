@@ -214,12 +214,28 @@ points at most and costs 1–7 points against a simple exploit (the exploit's wi
   bluffs) would make their órdagos say less, which is what would make
   calling them right. That is the thrower's side, not this issue's.
 
-## Open decisions for the owner
+## Decision (decided by the measurements)
 
-1. Close #158 without a change (recommended), or take alternative 2.
-2. Open either follow-up.
+By the criteria of this milestone (not worse than `ref@master` on the same
+deals for any personality, to 40 and to 30; not worse against
+`HeuristicBot`; no personality's mirror matches shorter by more than 0.05
+hands; not exploitable by the bots above; among those that pass, the one
+that plays most like people), **no variant passes**:
 
-## Canonical decisions (unit tests, if alternative 2 is taken)
+- Signal 0.5, 0.7, 1.0 and 0.7 only near the end pass the first three, but
+  the any-juego exploit beats each of them more often than it beats
+  `master` (53.7–58.8 % against 51.5 %; near the end 51.8 % against
+  49.5 %).
+- Refusing unless holding la 31, everywhere or only near the end, gains
+  nothing (50.0 %) and the any-juego exploit still does better than against
+  `master` (53.1 % and 52.1 % against 51.5 %).
+- Dealing the thrower la 31 in the estimate loses (49.9 %).
+
+So #158 closes without a change, with this spec as the evidence. The spec
+stays a draft on `feat/158-ordago-at-juego`, as #137's and #139's did. The
+two follow-ups above are left for the owner to open.
+
+## Canonical decisions (unit tests, had alternative 2 been taken)
 
 - Near the end, behind −14…−5, a credible órdago at juego (thrower not in
   desperation) answered with la 31 not mano and a lance read of 0.7:
@@ -230,7 +246,7 @@ points at most and costs 1–7 points against a simple exploit (the exploit's wi
 - An órdago at juego from a pair in desperation: as today.
 - An órdago at grande, chica, pares or punto: as today (`ordagoSignal` 0.3).
 
-## Must not regress (alternative 2)
+## Must not regress (had alternative 2 been taken)
 
 - Not worse than `ref@master` on the same deals, for every personality, to
   40 and to 30; against `HeuristicBot` not below 66.4 % (65.8–67.0).

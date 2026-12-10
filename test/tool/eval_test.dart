@@ -147,6 +147,50 @@ void main() {
       }
     });
 
+    test('follows every import and export into lib/bots, whatever the '
+        'file is named', () {
+      final repo = Directory.systemTemp.createTempSync('eval-code-');
+      addTearDown(() => repo.deleteSync(recursive: true));
+      Process.runSync('git', ['init', '-q'], workingDirectory: repo.path);
+      void write(String path, String text) => File('${repo.path}/$path')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(text);
+      write(
+        'lib/bots/strategic_bot.dart',
+        "import 'dart:math';\n"
+            "import '../game/cards.dart';\n"
+            "import 'proto141.dart';\n"
+            'import "Tuned_2.dart";\n'
+            "import 'package:masmus/bots/by_package.dart';\n"
+            "import 'package:masmus/game/rules.dart';\n"
+            "export 'exported_3.dart';\n",
+      );
+      write('lib/bots/proto141.dart', "import 'sub/deep.dart';\n");
+      write('lib/bots/sub/deep.dart', "import '../bot.dart';\n");
+      for (final name in ['Tuned_2', 'by_package', 'exported_3', 'bot']) {
+        write('lib/bots/$name.dart', '');
+      }
+      write('lib/game/cards.dart', '');
+      final source = CodeSource(repo.path);
+      final files = source.botFiles('lib/bots/strategic_bot.dart');
+      expect(files, {
+        'lib/bots/strategic_bot.dart',
+        'lib/bots/proto141.dart',
+        'lib/bots/sub/deep.dart',
+        'lib/bots/bot.dart',
+        'lib/bots/Tuned_2.dart',
+        'lib/bots/by_package.dart',
+        'lib/bots/exported_3.dart',
+      });
+
+      final before = source.hash(files);
+      write('lib/bots/proto141.dart', "import 'sub/deep.dart';\n// 0.06\n");
+      expect(
+        source.hash(source.botFiles('lib/bots/strategic_bot.dart')),
+        isNot(before),
+      );
+    });
+
     test('of different files hashes differently', () {
       expect(
         working.hash(['lib/bots/random_bot.dart']),

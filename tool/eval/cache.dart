@@ -141,18 +141,29 @@ final class CodeSource {
     }
   }
 
-  /// [entry] and every file of `lib/bots/` it imports, directly or not.
+  /// [entry] and every file of `lib/bots/` it imports or exports, directly
+  /// or not. What lies outside `lib/bots/`, as the engine, is not followed:
+  /// [measuringFiles] covers it.
   Set<String> botFiles(String entry) {
     final found = <String>{};
     final pending = [entry];
-    final import = RegExp(r"""^import '([a-z_]+\.dart)'""", multiLine: true);
+    final directive = RegExp(
+      r"""^(?:import|export)\s+['"]([^'"]+\.dart)['"]""",
+      multiLine: true,
+    );
     while (pending.isNotEmpty) {
       final file = pending.removeLast();
       if (!found.add(file)) {
         continue;
       }
-      for (final match in import.allMatches(read(file))) {
-        pending.add('lib/bots/${match.group(1)}');
+      for (final match in directive.allMatches(read(file))) {
+        final uri = match.group(1)!;
+        final path = uri.startsWith('package:masmus/')
+            ? 'lib/${uri.substring('package:masmus/'.length)}'
+            : Uri.parse(file).resolve(uri).toString();
+        if (path.startsWith('lib/bots/')) {
+          pending.add(path);
+        }
       }
     }
     return found;

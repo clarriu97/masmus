@@ -1,4 +1,4 @@
-Status: draft
+Status: accepted
 
 # The bots size their envites (#141)
 
@@ -342,21 +342,21 @@ source supports it), strong reads only (wins only through a hole in the
 answer and is the tell the issue forbids), envites of 10 (−0.2 to −0.5
 hands).
 
-## Open decisions for the owner
+## Decisions (the owner, 2026-12-10)
 
-1. **The answering fix**: k 0.06 (recommended, loses least against every
-   sizing style), 0.12 (more careful against big envites, but a rival who
-   always envida 10 beats it 51.4 %), or none (a person sizing up only with
-   good cards beats the bots).
-2. **Sizing**: 5 a tenth (recommended; 4–5 % of envites, matches −0.02 to
-   −0.05 hands), 5 a quarter (11 %, −0.06 to −0.12), or none (matches
-   exactly as long).
-3. **Personality**: the same share for all (recommended). Personalities
-   already differ through bluffing (El Farolero's sized envites are
-   28 % bluffs, El Prudente's 7 %); a share by boldness and bluffing loses
-   for El Farolero and shortens matches.
-4. **Two PRs** (recommended: the fix can't be wrong among bots and stands
-   alone) **or one**.
+1. **The answering fix**: #137's combinations and the size signal at k
+   0.06, each rival envite of S taking `betSignal + 0.06·log₂(S/2)` off the
+   read.
+2. **Sizing, small**: an opening envite of 5 instead of 2 with probability
+   0.1, for strong reads (≥ 0.9) and for bluffs alike. Raises and the
+   envite one tanto short of the target stay 2; never 10, never what is
+   left.
+3. **The same share for every personality.**
+4. **One PR** with the fix and the sizing as separate commits: the fix
+   leaves `decisions_pin_test` and `results_pin_test` as they are; the
+   sizing re-records them as a bot change.
+5. **Hands per match** may drop by the 0.02–0.05 measured for the small
+   sizing.
 
 ## Canonical decisions for the unit tests
 

@@ -79,6 +79,14 @@ final class StrategicBot implements Bot {
   /// always calls doesn't beat the bluffers (#140).
   static const bluffCap = 0.35;
 
+  /// Now and then an envite opens with [bigEnvite] instead of 2: with
+  /// probability [bigEnviteShare] when the read is at least [bigEnviteRead],
+  /// and as often when it is a bluff, so the size tells nothing. Raises stay
+  /// 2. Envites of 10 and more often ones made matches shorter (#141).
+  static const bigEnvite = 5;
+  static const bigEnviteShare = 0.1;
+  static const bigEnviteRead = 0.9;
+
   /// With the partner still to answer, a bot accepts only when it is clear,
   /// and otherwise leaves the decision to it: [clearAccept] for an envite,
   /// a read [clearOrdago] above the chance of winning the match by refusing
@@ -216,8 +224,11 @@ final class StrategicBot implements Bot {
     )) {
       return const Ordago();
     }
-    if (chance >= 0.64 - boldness * 0.1 || _theirNoQuieroWins(view)) {
+    if (_theirNoQuieroWins(view)) {
       return const Envido(minEnvido);
+    }
+    if (chance >= 0.64 - boldness * 0.1) {
+      return Envido(_sized(sizes: chance >= bigEnviteRead));
     }
     final bluffs =
         chance < 0.35 &&
@@ -229,8 +240,13 @@ final class StrategicBot implements Bot {
                   _againstACut(view) *
                   (1 + _pasosBefore(view)),
             );
-    return bluffs ? const Envido(minEnvido) : const Paso();
+    return bluffs ? Envido(_sized(sizes: true)) : const Paso();
   }
+
+  /// The amount of an opening envite: [bigEnvite] now and then when it
+  /// [sizes], otherwise 2.
+  int _sized({required bool sizes}) =>
+      sizes && _random.nextDouble() < bigEnviteShare ? bigEnvite : minEnvido;
 
   int _pasosBefore(SeatView view) {
     final start = view.log.lastIndexWhere((event) => event is LanceStarted);

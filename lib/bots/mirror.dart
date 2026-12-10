@@ -72,7 +72,9 @@ enum Opener {
 /// hand counted without an accepted órdago, the tantos of each lance by
 /// [TantoSource], with the envites, raises and rounds of mus of every hand;
 /// and the turns to open a lance of each [Opener], with the envites and
-/// órdagos said in them and the bluffs among those.
+/// órdagos said in them and the bluffs among those; and the envites that
+/// open a lance by their amount: how many, the bluffs among them, how many
+/// were accepted and the tantos those were worth.
 final class MirrorTally {
   var matches = 0;
   var hands = 0;
@@ -108,6 +110,13 @@ final class MirrorTally {
   final openingBets = List.filled(Opener.values.length, 0);
   final openingBluffs = List.filled(Opener.values.length, 0);
 
+  /// Envites that open a lance, by amount: all of them, those without the
+  /// best hand at the table, those accepted, and the stake of those.
+  final sizes = SplayTreeMap<int, int>();
+  final sizeBluffs = SplayTreeMap<int, int>();
+  final sizeAccepted = SplayTreeMap<int, int>();
+  final sizeAcceptedTantos = SplayTreeMap<int, int>();
+
   /// Rounds of discards, in every hand.
   var musRounds = 0;
 
@@ -140,9 +149,15 @@ final class MirrorTally {
         mine[i] += theirs[i];
       }
     }
-    other.lengths.forEach(
-      (hands, count) => lengths[hands] = (lengths[hands] ?? 0) + count,
-    );
+    for (final (mine, theirs) in [
+      (lengths, other.lengths),
+      (sizes, other.sizes),
+      (sizeBluffs, other.sizeBluffs),
+      (sizeAccepted, other.sizeAccepted),
+      (sizeAcceptedTantos, other.sizeAcceptedTantos),
+    ]) {
+      theirs.forEach((key, count) => mine[key] = (mine[key] ?? 0) + count);
+    }
     countedHands += other.countedHands;
     scored += other.scored;
     musRounds += other.musRounds;
@@ -160,9 +175,11 @@ final class MirrorTally {
     'openedEnvite': openedEnvite,
     'openedOrdago': openedOrdago,
     'endingOrdago': endingOrdago,
-    'lengths': {
-      for (final MapEntry(:key, :value) in lengths.entries) '$key': value,
-    },
+    'lengths': _intMap(lengths),
+    'sizes': _intMap(sizes),
+    'sizeBluffs': _intMap(sizeBluffs),
+    'sizeAccepted': _intMap(sizeAccepted),
+    'sizeAcceptedTantos': _intMap(sizeAcceptedTantos),
     'countedHands': countedHands,
     'scored': scored,
     'tantos': tantos,
@@ -203,11 +220,23 @@ final class MirrorTally {
     for (final (lance, sources) in (json['tantos']! as List<Object?>).indexed) {
       tally.tantos[lance].setAll(0, (sources! as List<Object?>).cast<int>());
     }
-    (json['lengths']! as Map<String, Object?>).forEach(
-      (hands, count) => tally.lengths[int.parse(hands)] = count! as int,
-    );
+    for (final (name, map) in [
+      ('lengths', tally.lengths),
+      ('sizes', tally.sizes),
+      ('sizeBluffs', tally.sizeBluffs),
+      ('sizeAccepted', tally.sizeAccepted),
+      ('sizeAcceptedTantos', tally.sizeAcceptedTantos),
+    ]) {
+      (json[name]! as Map<String, Object?>).forEach(
+        (key, count) => map[int.parse(key)] = count! as int,
+      );
+    }
     return tally;
   }
+
+  static Map<String, int> _intMap(Map<int, int> map) => {
+    for (final MapEntry(:key, :value) in map.entries) '$key': value,
+  };
 }
 
 /// Plays [matches] juegos with [bot] in all four seats, seeded from [seed]
@@ -257,6 +286,7 @@ void _tallyHand(MirrorTally tally, MatchState match) {
   var bet = false;
   var envitesInLance = 0;
   var discards = 0;
+  final openedWith = <Lance, int>{};
   void opens(int seat) {
     final opener = pasos == 0
         ? Opener.first
@@ -286,7 +316,14 @@ void _tallyHand(MirrorTally tally, MatchState match) {
         if (pasos == speakers - 1) {
           tally.openings[Opener.last.index]++;
         }
-      case EnvidoSaid(:final seat):
+      case EnvidoSaid(:final seat, :final amount):
+        if (envitesInLance == 0) {
+          openedWith[lance!] = amount;
+          tally.sizes[amount] = (tally.sizes[amount] ?? 0) + 1;
+          if (!hasBest(hand, lance, teamOf(seat))) {
+            tally.sizeBluffs[amount] = (tally.sizeBluffs[amount] ?? 0) + 1;
+          }
+        }
         (envitesInLance == 0 ? tally.envites : tally.raises)[lance!.index]++;
         envitesInLance++;
         opens(seat);
@@ -298,6 +335,15 @@ void _tallyHand(MirrorTally tally, MatchState match) {
     }
   }
   tally.musRounds += discards ~/ seats.length;
+  for (final outcome in hand.outcomes) {
+    final amount = openedWith[outcome.lance];
+    if (outcome is Querido && amount != null) {
+      tally
+        ..sizeAccepted[amount] = (tally.sizeAccepted[amount] ?? 0) + 1
+        ..sizeAcceptedTantos[amount] =
+            (tally.sizeAcceptedTantos[amount] ?? 0) + outcome.stake;
+    }
+  }
   final count = match.count;
   if (count == null) {
     return;

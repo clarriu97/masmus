@@ -117,6 +117,25 @@ void main() {
       expect(tally.envites.fold(0, (sum, n) => sum + n), greaterThan(0));
     });
 
+    test('count every envite that opens a lance once by its amount, never '
+        'more bluffs or accepted than said, and an accepted one worth at '
+        'least its amount', () {
+      expect(
+        tally.sizes.values.fold(0, (sum, n) => sum + n),
+        tally.envites.fold(0, (sum, n) => sum + n),
+      );
+      expect(tally.sizes.keys, everyElement(greaterThanOrEqualTo(2)));
+      for (final MapEntry(key: amount, value: count) in tally.sizes.entries) {
+        expect(tally.sizeBluffs[amount] ?? 0, lessThanOrEqualTo(count));
+        final accepted = tally.sizeAccepted[amount] ?? 0;
+        expect(accepted, lessThanOrEqualTo(count));
+        expect(
+          tally.sizeAcceptedTantos[amount] ?? 0,
+          greaterThanOrEqualTo(accepted * amount),
+        );
+      }
+    });
+
     test('count the turns to open of the first and the last to speak, never '
         'more bets than turns or bluffs than bets', () {
       for (final opener in Opener.values) {
